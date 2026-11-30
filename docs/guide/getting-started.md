@@ -2,13 +2,16 @@
 
 ## 安装
 
-Lexora 目前通过 [BRAT](https://github.com/TfTHacker/obsidian42-brat) 分发 beta 版（社区插件目录上架筹备中）：
+Lexora 已上架 Obsidian 社区插件市场：
 
-1. 在 Obsidian 第三方插件市场安装并启用 **BRAT**
-2. BRAT 设置 → **Add beta plugin** → 输入 `ClareYu-ZZZ/Obsidian-Lexora`
-3. 版本选 **Latest version**，勾选安装后启用 → **Add Plugin**
+1. Obsidian → 设置 → 第三方插件 → **浏览**，搜索 **Lexora**
+2. 安装并启用，左侧栏出现 Lexora 图标
 
-以后每次发版，重启 Obsidian 即自动更新。
+也可以在浏览器打开直达链接 <a href="obsidian://show-plugin?id=lexora">obsidian://show-plugin?id=lexora</a> 直接唤起安装页。以后每次发版，Obsidian 会自动提示更新。
+
+::: details 之前用 BRAT 装过测试版？
+在 BRAT 列表里移除 `ClareYu-ZZZ/Obsidian-Lexora`，然后从市场安装即可——两者装在同一目录（`.obsidian/plugins/lexora/`），设置、单词本、课程全部原样保留。想继续跟 beta 预发布版的用户可以保留 BRAT 条目。
+:::
 
 ## 第一篇教程
 
@@ -17,7 +20,7 @@ Lexora 目前通过 [BRAT](https://github.com/TfTHacker/obsidian42-brat) 分发 
 3. 生成的学习笔记在 `50-Resources/Lexora/<日期>_<标题>/` 下：生词表、长难句、全文分段，每段带 ▶ 原声区间播放
 
 ::: tip 生成额度
-免费版每月可生成 5 篇教程，Pro 为 20 篇，每月 1 日重置。
+免费版每月可生成 10 篇教程，Pro 为 20 篇，每月 1 日重置。
 :::
 
 ## 收词与复习
