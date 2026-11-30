@@ -74,23 +74,35 @@ mkdir -p /opt/lexora && cd /opt/lexora
 ```yaml
 environment:
   - LEXORA_TOKEN=<openssl rand -hex 24，站长管理 token>
-  - LEXORA_ACCEPT_LICENSE_KEYS=1   # 托管模式：验用户的 Pro license key
+  - LEXORA_ACCEPT_LICENSE_KEYS=1   # 兼容旧 Pro license key 直连
   - LEXORA_PAIRING_WINDOW=0        # 公网必关配对
   - LEXORA_WHISPER_THREADS=8       # = vCPU
   # 2c4G 轻量机型推荐（英文内容为主）：distil 蒸馏模型 ≈ 2 倍速、精度几乎不降
   # - LEXORA_WHISPER_MODEL=distil-small.en   # 仅英文！中文媒体转写请保持 small
   # - LEXORA_WHISPER_THREADS=2
   # - LEXORA_MAX_TRANSCRIBE=1        # 转写互斥（默认 1），排队任务状态为 queued
-    volumes 追加（可选，启用管理台签发会员 Key）：
-      - /opt/lexora/keys:/keys:ro      # 把 licgen 的 private.pem 放到 /opt/lexora/keys/
-    会员规则（1.7.0）：试用 3 天（转录 3 次/设备）；Pro ¥25/月、¥68/季、¥198/年，
-    worker 转录 10 次/月、设备上限 3 台；免费版本地生成 10 篇/月。
-  # - LEXORA_LICENSED_DAILY_JOBS=10
-  # - LEXORA_REVOKED=refund@user.com   # 吊销名单
+  # ---- 会员体系 2.0（邮箱验证码登录 + 订单 + 兑换码 + 邀请）----
+  # 邮件通道（必配，否则验证码只打到容器日志）。Resend 免费额度即够：
+  - LEXORA_SMTP_HOST=smtp.resend.com
+  - LEXORA_SMTP_PORT=465
+  - LEXORA_SMTP_USER=resend
+  - LEXORA_SMTP_PASS=<Resend API key>
+  - LEXORA_SMTP_FROM=noreply@mail.你的域名.com
+  - LEXORA_SMTP_FROM_NAME=Lexora
+  - LEXORA_SITE_URL=https://你的介绍页/   # 订阅页「前往官网」指向这里
+  # - LEXORA_REVOKED=refund@user.com   # 吊销名单（旧 key 用户）
+volumes:
+  - elp-worker-cache:/root/.cache
+  - /opt/lexora/keys:/keys:ro      # 可选：licgen 的 private.pem，启用 30 天离线凭证自动签发
 cpus: 8
 ports:
   - "127.0.0.1:8321:8321"          # 只监听本机，入口交给 Caddy
 ```
+
+会员规则（worker ≥ 2.0）：注册送 3 天试用（worker 转录累计 3 次）；Pro ¥25/月、¥68/季、¥198/年，
+worker 转录 10 次/月、设备上限 3 台（免费/试用 1 台）；免费版本地生成 10 篇/月，Pro 20 篇。
+付费走「收款码 + 订单号 + 管理台人工确认」，确认后权益与回执邮件自动发放；
+邀请（注册 +7 天 / 首付 +1 月）与兑换码在管理台 `/admin` 生成和监控。
 
 ```bash
 docker compose up -d
@@ -113,12 +125,16 @@ systemctl reload caddy
 ### 5. 验收
 
 ```bash
-curl -s -H "Authorization: Bearer <一把有效的 Pro key>" \
-  https://worker.你的域名.com/v1/capabilities
-# 预期 features：transcribe/tts/clip = true；ytaudio/subtitle = false（托管不提供 YouTube）
+curl -s https://worker.你的域名.com/healthz
+# 预期 {"version":"2.0.x","apiVersion":"2.0",...}
 ```
 
-用户侧配置：Lexora 设置 → 伴侣服务 → 地址填 `https://worker.你的域名.com`，访问 token 填**自己的 Pro license key**。
+然后打开 `https://worker.你的域名.com/admin`（用 LEXORA_TOKEN 登录）：
+
+1. 「收款与邮件」：填收款方名、上传微信/支付宝收款码 PNG、给自己发一封测试邮件
+2. 「兑换码」生成一个 3 天码，自测兑换链路
+
+用户侧配置：Lexora 设置 → 伴侣服务 → 地址填 `https://worker.你的域名.com`，然后在首页「订阅」页签**邮箱登录**即可（令牌自动携带）；旧 Pro license key 用户把 key 贴进订阅页兑换框即可迁移到账号。
 
 ## 顺带托管文档站
 
@@ -140,5 +156,7 @@ cd Obsidian-Lexora && npm ci && npx vitepress build docs
 
 - 升级 worker：`docker compose pull && docker compose up -d`（大陆节点记得走镜像代理）
 - 看负载：`docker stats elp-worker`；转写排队说明该加核或调低日配额
-- 吊销某用户：environment 加 `LEXORA_REVOKED=邮箱` → `docker compose up -d`
+- 收款确认：管理台「订单」页待确认列表点「确认收款」，或粘贴账单文本一键对账；权益与回执邮件自动发放
+- 停用兑换码 / 撤销权益 / 解绑设备：管理台「兑换码」「会员用户」页内操作
+- 吊销某用户（旧 key）：environment 加 `LEXORA_REVOKED=邮箱` → `docker compose up -d`
 - 站长自己的 YouTube 功能留在家中 NAS worker（云厂商 IP 易触发 YouTube 风控），插件里你连 NAS、用户连云端，互不影响
