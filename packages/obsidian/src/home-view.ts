@@ -3,11 +3,12 @@ import type ElpPlugin from './main';
 import { FeedsPanel } from './feeds-view';
 import { BooksPanel } from './books-view';
 import { ReviewPanel } from './review-view';
+import { SubscriptionPanel } from './subscription-view';
 import { NotesPanel } from './notes-view';
 
 export const HOME_VIEW_TYPE = 'lexora-home';
 
-export type HomeTab = 'feeds' | 'notes' | 'books' | 'review';
+export type HomeTab = 'feeds' | 'notes' | 'books' | 'review' | 'subscription';
 
 interface HomeState {
   tab?: HomeTab;
@@ -20,6 +21,7 @@ const TABS: Array<{ id: HomeTab; label: string; icon: string }> = [
   { id: 'notes', label: '学习笔记', icon: 'notebook-text' },
   { id: 'books', label: '单词本', icon: 'graduation-cap' },
   { id: 'review', label: '背单词', icon: 'layers' },
+  { id: 'subscription', label: '订阅', icon: 'crown' },
 ];
 
 /** Lexora 主页：订阅中心 / 单词本 / 背单词 三合一。 */
@@ -30,6 +32,7 @@ export class LexoraView extends ItemView {
   private feedsPanel!: FeedsPanel;
   private notesPanel!: NotesPanel;
   private booksPanel!: BooksPanel;
+  private subPanel!: SubscriptionPanel;
   private reviewPanel!: ReviewPanel;
   private mounted = new Set<HomeTab>();
 
@@ -81,6 +84,7 @@ export class LexoraView extends ItemView {
       this.switchTab('review');
     });
     this.reviewPanel = new ReviewPanel(this.plugin, this.app, () => this.switchTab('books'));
+    this.subPanel = new SubscriptionPanel(this.plugin, this.app);
 
     this.navEl = root.createDiv({ cls: 'elp-home-nav' });
     const body = root.createDiv({ cls: 'elp-home-body' });
@@ -89,6 +93,7 @@ export class LexoraView extends ItemView {
       notes: body.createDiv({ cls: 'elp-home-panel' }),
       books: body.createDiv({ cls: 'elp-home-panel' }),
       review: body.createDiv({ cls: 'elp-home-panel' }),
+      subscription: body.createDiv({ cls: 'elp-home-panel' }),
     };
   }
 
@@ -113,7 +118,10 @@ export class LexoraView extends ItemView {
       if (tab === 'feeds') this.feedsPanel.mount(this.hosts.feeds);
       else if (tab === 'notes') this.notesPanel.mount(this.hosts.notes);
       else if (tab === 'books') this.booksPanel.mount(this.hosts.books);
+      else if (tab === 'subscription') this.subPanel.mount(this.hosts.subscription);
       else this.reviewPanel.mount(this.hosts.review);
+    } else if (tab === 'subscription') {
+      void this.subPanel.show();
     } else if (tab === 'books') {
       this.booksPanel.requestRefresh();
     } else if (tab === 'notes') {

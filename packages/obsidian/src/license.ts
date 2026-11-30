@@ -74,6 +74,15 @@ export class LicenseManager {
       trialStartedAt: this.plugin.settings.trialStartedAt,
       trialDeviceOk: this.plugin.settings.trialDeviceId ? this.plugin.settings.trialDeviceId === deviceId() : true,
     });
+    // 账号权益兜底：服务端未签发离线 key 时，以 7 天内的 /v1/me 缓存判定 Pro
+    const acct = (this.plugin as { account?: { accountProActive(): boolean; me: { email: string; until: number | null } | null } }).account;
+    if (this.state.tier !== 'pro' && acct?.accountProActive() && acct.me) {
+      const now = Date.now();
+      this.state = {
+        tier: 'pro',
+        payload: { v: 1, plan: 'pro', email: acct.me.email, iat: now, exp: acct.me.until ?? now + 30 * 86400_000 },
+      };
+    }
     return this.state;
   }
 
@@ -88,12 +97,14 @@ export class LicenseManager {
 
   /**
    * The one gate. Returns true when the feature may run. On first Pro use
-   * with no trial yet, starts the 14-day trial. When locked, shows why.
+   * with no trial yet, starts the local trial (unless an account is logged in). When locked, shows why.
    */
   ensurePro(feature: ProFeature): boolean {
     const st = this.tick();
     if (hasPro(st)) return true;
-    if (!st.trialExpired && this.plugin.settings.trialStartedAt === undefined) {
+    // 已登录账号的试用由服务端发放（注册即 3 天），不再叠加本地试用
+    const loggedIn = !!(this.plugin as { account?: { loggedIn: boolean } }).account?.loggedIn;
+    if (!loggedIn && !st.trialExpired && this.plugin.settings.trialStartedAt === undefined) {
       this.plugin.settings.trialStartedAt = Date.now();
       this.plugin.settings.trialDeviceId = deviceId();
       void this.plugin.saveSettings();

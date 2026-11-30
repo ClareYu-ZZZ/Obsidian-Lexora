@@ -52,6 +52,14 @@ export interface ElpSettings {
   licenseKey: string;
   /** Unix ms when the 14-day trial started; absent = not started. */
   trialStartedAt?: number;
+  /** 账号（worker 2.0）：登录 token、邮箱、/v1/me 缓存与时间、最近订单。 */
+  accountToken?: string;
+  accountEmail?: string;
+  accountMe?: import('./account').AccountMe;
+  accountMeAt?: number;
+  /** licenseKey 是否由账号自动签发（退出登录时一并清除）。 */
+  licenseKeyFromAccount?: boolean;
+  lastOrderId?: string;
   /** 试用绑定的设备指纹（首台开始试用的设备；免费档单设备约束）。 */
   trialDeviceId?: string;
   /** Monthly lesson-generation counter. */
@@ -146,6 +154,11 @@ export class ElpSettingTab extends PluginSettingTab {
     containerEl.empty();
 
     new Setting(containerEl).setName('Lexora Pro').setHeading();
+    const acct = this.plugin.account;
+    new Setting(containerEl)
+      .setName('账号')
+      .setDesc(acct.loggedIn ? `已登录：${acct.email}。订阅、兑换码、邀请与设备管理都在主页「订阅」页签。` : '邮箱验证码登录，新账号自动获得 3 天 Pro 试用；购买与兑换在主页「订阅」页签完成。')
+      .addButton((b) => b.setButtonText(acct.loggedIn ? '打开订阅页' : '登录 / 注册').setCta().onClick(() => void this.plugin.openHome('subscription')));
     const licStatus = new Setting(containerEl)
       .setName('状态')
       .setDesc(`${this.plugin.license.statusText()} · ${this.plugin.license.quotaText()}`);
@@ -154,8 +167,8 @@ export class ElpSettingTab extends PluginSettingTab {
       this.display();
     }));
     new Setting(containerEl)
-      .setName('License key')
-      .setDesc('购买后收到的 LEXORA1.… key（按月/按年订阅）。免费版永久可用；Pro 解锁 worker 高级功能、高级复习模式，教程生成额度 5→20 个/月。')
+      .setName('License key（旧版 / 离线）')
+      .setDesc('登录账号后此处会自动填入服务端签发的离线凭证，无需手动管理。仍持有旧版 LEXORA1.… key 的用户可直接粘贴使用，或在订阅页的「兑换码」栏导入账号。')
       .addText((t) => {
         t.setPlaceholder('LEXORA1.…')
           .setValue(this.plugin.settings.licenseKey)

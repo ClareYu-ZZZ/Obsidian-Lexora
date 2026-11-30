@@ -28,7 +28,7 @@ export class WorkerClient {
 
   private headers(): Record<string, string> {
     const h: Record<string, string> = { 'x-lexora-device': deviceId() };
-    const token = this.plugin.settings.workerToken;
+    const token = this.plugin.settings.accountToken || this.plugin.settings.workerToken;
     if (token) h.authorization = `Bearer ${token}`;
     // 试用期无 key：带试用设备头，worker 侧按设备累计 3 次转录配额
     else if (this.plugin.license.tickTier() === 'trial') h['x-lexora-trial-device'] = deviceId();
