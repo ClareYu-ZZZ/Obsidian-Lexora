@@ -1469,6 +1469,7 @@ def admin_codes_create(body: dict) -> JSONResponse:
         campaign=str(body.get("campaign", "")), note=str(body.get("note", "")),
     )
     sent = False
+    mail_error = ""
     to = str(body.get("emailTo", "")).strip()
     if to and codes:
         from members import _grant_label
@@ -1476,8 +1477,8 @@ def admin_codes_create(body: dict) -> JSONResponse:
             MEMBERS.email_code(to, codes[0], _grant_label(str(body.get("grantKind", "days")), int(body.get("grantValue", 0) or 0)))
             sent = True
         except Exception as e:  # noqa: BLE001
-            raise HTTPException(status_code=502, detail=f"兑换码已生成，但邮件发送失败：{e}")
-    return JSONResponse({"codes": codes, "emailed": sent})
+            mail_error = str(e)
+    return JSONResponse({"codes": codes, "emailed": sent, "mailError": mail_error})
 
 
 @app.post("/admin/api/redeem/{code}/enabled", dependencies=[Depends(require_admin)])

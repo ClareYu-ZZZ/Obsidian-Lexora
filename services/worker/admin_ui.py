@@ -116,6 +116,13 @@ svg.chart{display:block;width:100%;height:150px}
 .sw{display:inline-flex;align-items:center;gap:8px;font-size:12.5px;color:#C3D0DE}
 .drop{border:1.5px dashed #2C3B4E;border-radius:14px;background:#11161E;padding:22px;display:flex;flex-wrap:wrap;align-items:center;gap:18px}
 .note{font-size:12px;color:#56677C;line-height:1.7}
+textarea{background:#0E1319;border:1px solid #273243;border-radius:8px;padding:9px 12px;font-size:12.5px;color:#E7EDF4;font-family:inherit;width:100%;box-sizing:border-box}
+input[type=number],input[type=datetime-local],input[type=email]{background:#0E1319;border:1px solid #273243;border-radius:8px;padding:9px 12px;font-size:13px;color:#E7EDF4}
+.ftabs{display:flex;gap:6px;flex-wrap:wrap}.ftabs button{background:none;border:1px solid #273243;color:#8CA0B5;border-radius:999px;padding:5px 12px;font-size:12px;cursor:pointer}.ftabs button.on{color:#3FD68F;border-color:#2E9E68;background:#13201A}
+.rowclick{cursor:pointer}.rowclick:hover td{background:#141B25}
+.detail{background:#141B25;border:1px solid #1E2836;border-radius:13px;padding:16px 18px;display:none;flex-direction:column;gap:12px}.detail.on{display:flex}
+.kv{display:grid;grid-template-columns:repeat(auto-fit,minmax(200px,1fr));gap:8px 18px;font-size:12.5px}.kv b{color:#8CA0B5;font-weight:500;margin-right:6px}
+.qr{width:120px;height:120px;object-fit:contain;background:#fff;border-radius:8px;padding:4px}
 .addrow{background:#141B25;border:1px solid #1E2836;border-radius:12px;padding:14px 16px;display:flex;flex-wrap:wrap;gap:10px;align-items:end}
 .fld{display:flex;flex-direction:column;gap:5px}.fld label{font-size:11.5px;color:#8CA0B5}
 progress{width:180px;height:8px;accent-color:#2E9E68}
@@ -126,7 +133,10 @@ progress{width:180px;height:8px;accent-color:#2E9E68}
   <div class="nav" id="nav">
     <button data-s="overview" class="on">概览</button>
     <button data-s="jobs">任务监控</button>
-    <button data-s="members">会员订阅</button>
+    <button data-s="members">会员用户</button>
+    <button data-s="orders">订单</button>
+    <button data-s="redeem">兑换码</button>
+    <button data-s="pay">收款与邮件</button>
     <button data-s="feeds">推荐源</button>
     <button data-s="library">公版内容库</button>
   </div>
@@ -159,23 +169,101 @@ progress{width:180px;height:8px;accent-color:#2E9E68}
   </section>
 
   <section class="sect" id="s-members">
-    <div class="panel"><div class="ph"><h2>签发会员 Key</h2><span class="muted" id="iss-hint"></span></div>
+    <div class="addrow">
+      <div class="fld" style="flex:2 1 260px"><label>搜索邮箱</label><input type="text" id="mb-q" placeholder="输入邮箱片段，回车搜索" onkeydown="if(event.key==='Enter')loadMembers()"></div>
+      <button class="btn" onclick="loadMembers()">搜索</button>
+      <span class="muted" id="mb-count"></span>
+    </div>
+    <div class="panel"><table><thead><tr><th>邮箱</th><th>档位</th><th>到期</th><th>来源</th><th>设备</th><th>注册</th><th>最近登录</th></tr></thead><tbody id="mb-rows"></tbody></table></div>
+    <div class="detail" id="mb-detail">
+      <div class="ph" style="padding:0"><h2 id="md-title">用户</h2><button class="btn" style="margin-left:auto" onclick="$('mb-detail').classList.remove('on')">收起</button></div>
+      <div class="kv" id="md-kv"></div>
+      <div class="addrow" style="padding:10px 12px">
+        <div class="fld"><label>赠送时长</label><div style="display:flex;gap:6px"><input type="number" id="md-days" placeholder="天" style="width:80px"><input type="number" id="md-months" placeholder="月" style="width:80px"></div></div>
+        <div class="fld"><label>或</label><label class="sw"><input type="checkbox" id="md-forever"> 永久</label></div>
+        <div class="fld" style="flex:1 1 160px"><label>备注</label><input type="text" id="md-note" placeholder="如：公众号活动补偿"></div>
+        <button class="btn pri" onclick="grantUser()">赠送</button>
+      </div>
+      <div><div class="muted" style="margin-bottom:6px">权益队列</div><table><thead><tr><th>来源</th><th>开始</th><th>结束</th><th>关联</th><th>状态</th><th></th></tr></thead><tbody id="md-ents"></tbody></table></div>
+      <div class="grid2">
+        <div><div class="muted" style="margin-bottom:6px">设备</div><table><thead><tr><th>指纹</th><th>首次</th><th></th></tr></thead><tbody id="md-devs"></tbody></table></div>
+        <div><div class="muted" style="margin-bottom:6px">订单</div><table><thead><tr><th>订单</th><th>金额</th><th>状态</th><th>时间</th></tr></thead><tbody id="md-orders"></tbody></table></div>
+      </div>
+    </div>
+    <div class="panel"><div class="ph"><h2>签发离线 Key（旧流程）</h2><span class="muted" id="iss-hint"></span></div>
       <div class="addrow">
         <div class="fld" style="flex:2 1 220px"><label>会员邮箱</label><input type="text" id="iss-email" placeholder="user@example.com"></div>
         <div class="fld" style="flex:1 1 150px"><label>套餐</label><select id="iss-plan"></select></div>
         <div class="fld" style="flex:0 1 110px"><label>价格 ¥</label><input type="number" id="iss-price" step="0.01"></div>
-        <button class="btn pri" id="iss-btn" onclick="issueKey()">生成 Key</button>
+        <button class="btn" id="iss-btn" onclick="issueKey()">生成 Key</button>
       </div>
       <div id="iss-out" style="display:none;margin-top:10px">
-        <div class="muted" style="margin-bottom:6px">已签发（账本已记录）——整段复制发给会员，填入插件设置即可激活：</div>
+        <div class="muted" style="margin-bottom:6px">离线 key（用户可在订阅页「兑换码」栏导入账号，或直接填入设置页）：</div>
         <div style="display:flex;gap:8px;align-items:stretch">
           <textarea id="iss-key" readonly style="flex:1;height:72px;font-family:monospace;font-size:11px;resize:none"></textarea>
           <button class="btn" onclick="copyKey()">复制</button>
         </div>
       </div>
     </div>
-    <div class="panel"><div class="ph"><h2>付费用户活跃 · 7 天（worker 侧）</h2></div><table><thead><tr><th>邮箱</th><th>今日调用</th><th>7 天调用</th><th>最近活跃</th></tr></thead><tbody id="mb-users"></tbody></table></div>
-    <div class="panel"><div class="ph"><h2>已签发订阅</h2><span class="muted">来自 issued.jsonl（licgen 账本，挂载 /data/issued.jsonl）</span></div><table><thead><tr><th>邮箱</th><th>签发</th><th>到期</th><th>价格</th><th>状态</th></tr></thead><tbody id="mb-issued"></tbody></table></div>
+    <div class="panel"><div class="ph"><h2>付费用户活跃 · 7 天（worker 侧）</h2></div><table><thead><tr><th>身份</th><th>今日调用</th><th>7 天调用</th><th>最近活跃</th></tr></thead><tbody id="mb-users"></tbody></table></div>
+    <div class="panel" style="display:none"><table><tbody id="mb-issued"></tbody></table></div>
+  </section>
+
+  <section class="sect" id="s-orders">
+    <div class="ftabs" id="od-tabs">
+      <button data-st="claimed" class="on">待确认</button><button data-st="pending">未付款</button><button data-st="paid">已支付</button><button data-st="cancelled">已取消</button><button data-st="">全部</button>
+    </div>
+    <div class="panel"><table><thead><tr><th>订单号</th><th>邮箱</th><th>套餐</th><th>金额</th><th>状态</th><th>创建</th><th>提交付款</th><th></th></tr></thead><tbody id="od-rows"></tbody></table></div>
+    <div class="panel"><div class="ph"><h2>账单对账</h2><span class="muted">把微信/支付宝账单导出文本粘贴进来，按「金额分位 + 订单号备注」匹配待确认订单</span></div>
+      <div style="padding:0 16px 14px;display:flex;flex-direction:column;gap:10px">
+        <textarea id="rc-text" rows="5" placeholder="粘贴账单文本（CSV / 复制的流水均可）"></textarea>
+        <div style="display:flex;gap:8px;align-items:center"><button class="btn pri" onclick="reconcile()">匹配</button><span class="muted" id="rc-hint"></span></div>
+        <table><thead><tr><th>订单号</th><th>邮箱</th><th>金额</th><th>匹配依据</th><th></th></tr></thead><tbody id="rc-rows"></tbody></table>
+      </div>
+    </div>
+  </section>
+
+  <section class="sect" id="s-redeem">
+    <div class="panel"><div class="ph"><h2>生成兑换码</h2><span class="muted">同一账号每码只能用一次；多人可用通过「最大次数」控制；时长从各自兑换那刻起算</span></div>
+      <div class="addrow" style="border:none;border-radius:0 0 12px 12px">
+        <div class="fld"><label>数量</label><input type="number" id="rd-count" value="1" min="1" max="500" style="width:80px"></div>
+        <div class="fld"><label>权益</label><select id="rd-kind"><option value="days">按天</option><option value="months" selected>按月</option><option value="forever">永久</option></select></div>
+        <div class="fld"><label>时长值</label><input type="number" id="rd-value" value="1" min="1" style="width:90px"></div>
+        <div class="fld"><label>最大使用次数（空=不限）</label><input type="number" id="rd-max" placeholder="不限" style="width:120px"></div>
+        <div class="fld"><label>可兑换开始</label><input type="datetime-local" id="rd-from"></div>
+        <div class="fld"><label>可兑换截止</label><input type="datetime-local" id="rd-until"></div>
+        <div class="fld" style="flex:1 1 140px"><label>活动</label><input type="text" id="rd-camp" placeholder="如：B站评论区"></div>
+        <div class="fld" style="flex:1 1 160px"><label>备注</label><input type="text" id="rd-note"></div>
+        <div class="fld" style="flex:1 1 200px"><label>邮件发送给（选填，仅发第 1 个码）</label><input type="email" id="rd-email" placeholder="user@example.com"></div>
+        <button class="btn pri" onclick="createCodes()">生成</button>
+      </div>
+      <div id="rd-out" style="display:none;padding:0 16px 14px"><div class="muted" style="margin:8px 0 6px">已生成（每行一个，可直接复制）：</div><textarea id="rd-codes" readonly rows="4" style="font-family:monospace"></textarea></div>
+    </div>
+    <div class="panel"><div class="ph"><h2>兑换码列表</h2><button class="btn" style="margin-left:auto" onclick="loadCodes()">刷新</button></div>
+      <table><thead><tr><th>兑换码</th><th>权益</th><th>可兑换窗口</th><th>使用</th><th>活动 / 备注</th><th>状态</th><th></th></tr></thead><tbody id="rd-rows"></tbody></table>
+      <div id="rd-uses" style="padding:0 16px 12px"></div>
+    </div>
+  </section>
+
+  <section class="sect" id="s-pay">
+    <div class="panel"><div class="ph"><h2>收款配置（路径 C：个人收款码 + 人工确认）</h2></div>
+      <div class="addrow" style="border:none">
+        <div class="fld" style="flex:1 1 200px"><label>收款方显示名</label><input type="text" id="py-payee" placeholder="如：Lexora · 于保华"></div>
+        <div class="fld" style="flex:2 1 300px"><label>付款提示</label><input type="text" id="py-note" placeholder="付款时请备注订单号，确认后自动到账"></div>
+        <button class="btn pri" onclick="savePay()">保存</button>
+      </div>
+      <div style="padding:0 16px 16px;display:flex;gap:28px;flex-wrap:wrap">
+        <div class="fld"><label>微信收款码（PNG ≤2MB）</label><img class="qr" id="py-wechat" alt="微信收款码"><input type="file" accept="image/png" onchange="uploadQr('wechat',this)"></div>
+        <div class="fld"><label>支付宝收款码（PNG ≤2MB）</label><img class="qr" id="py-alipay" alt="支付宝收款码"><input type="file" accept="image/png" onchange="uploadQr('alipay',this)"></div>
+      </div>
+    </div>
+    <div class="panel"><div class="ph"><h2>邮件通道</h2><span class="muted" id="ml-status"></span></div>
+      <div class="addrow" style="border:none">
+        <div class="fld" style="flex:1 1 240px"><label>发送测试邮件到</label><input type="email" id="ml-to" placeholder="你的邮箱"></div>
+        <button class="btn pri" onclick="mailTest()">发送</button>
+        <span class="muted">验证码 / 收据 / 兑换码邮件都走这条通道；SMTP 参数在 compose 的 LEXORA_SMTP_* 里</span>
+      </div>
+    </div>
   </section>
 
   <section class="sect" id="s-feeds">
@@ -217,7 +305,7 @@ const esc=(s)=>String(s??'').replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'
 const fmt=(ts)=>new Date(ts*1000).toLocaleString('zh-CN',{hour12:false,month:'2-digit',day:'2-digit',hour:'2-digit',minute:'2-digit'});
 const dur=(ms)=>ms>=60000?(ms/60000).toFixed(1)+' 分':ms>=1000?(ms/1000).toFixed(1)+' 秒':ms+' ms';
 const mb=(b)=>b>=1024**3?(b/1024**3).toFixed(1)+' GB':(b/1048576).toFixed(0)+' MB';
-const TITLES={overview:'概览',jobs:'任务监控',members:'会员订阅',feeds:'推荐源配置',library:'公版内容库'};
+const TITLES={overview:'概览',jobs:'任务监控',members:'会员用户',orders:'订单',redeem:'兑换码',pay:'收款与邮件',feeds:'推荐源配置',library:'公版内容库'};
 let PRICING={};
 function renderIssue(d){
   PRICING=d.pricing||{};
@@ -268,8 +356,10 @@ async function loadStats(){
   const todayJobs=Object.values(d.jobs.kinds).reduce((n,k)=>n+k.today,0);
   $('ov-cards').innerHTML=[['CPU',(s.cpu??'—')+'%','负载 '+(s.load??'—')],['内存',(s.mem??'—')+'%',''],
     ['今日任务',todayJobs,'失败 '+Object.values(d.jobs.kinds).reduce((n,k)=>n+k.fail,0)],
-    ['在期订阅',d.issued.active,d.issued.total?('共签发 '+d.issued.total):'未挂载账本'],
-    ['累计收入','¥'+d.issued.revenue,''],['磁盘',(s.disk??'—')+'%','']]
+    ['在期订阅',(d.members||{}).activePro??0,'试用中 '+((d.members||{}).activeTrial??0)+' · 账号 '+((d.members||{}).accounts??0)],
+    ['累计收入','¥'+(((d.members||{}).revenueCents||0)/100).toFixed(0),'近 30 天 ¥'+(((d.members||{}).revenue30dCents||0)/100).toFixed(0)],
+    ['待确认订单',(d.members||{}).claimedOrders??0,'未付款 '+(((d.members||{}).pendingOrders??0)-((d.members||{}).claimedOrders??0))],
+    ['磁盘',(s.disk??'—')+'%','']]
     .map(([k,v,x])=>`<div class="card"><div class="k">${k}</div><div class="v">${v}</div><div class="s">${x}</div></div>`).join('');
   const h=d.system.history;
   if(h.length>1){const xs=h.map((p,i)=>i/(h.length-1)*960);
@@ -283,8 +373,7 @@ async function loadStats(){
   $('ov-recent').innerHTML=d.jobs.recent.slice(0,6).map(e=>recRow(e,false)).join('')||'<tr><td colspan="5" class="muted">暂无记录</td></tr>';
   $('jb-recent').innerHTML=d.jobs.recent.map(e=>recRow(e,true)).join('')||'<tr><td colspan="6" class="muted">暂无记录</td></tr>';
   $('mb-users').innerHTML=d.licensedUsers.map(u=>`<tr><td>${esc(u.email)}</td><td>${u.today}</td><td>${u.week}</td><td class="muted">${fmt(u.last)}</td></tr>`).join('')||'<tr><td colspan="4" class="muted">尚无付费用户调用</td></tr>';
-  $('mb-issued').innerHTML=d.issued.list.map(i=>{const act=i.exp>Date.now();
-    return `<tr><td>${esc(i.email)}</td><td>${i.iat?fmt(i.iat/1000):'—'}</td><td>${i.exp?fmt(i.exp/1000):'—'}</td><td>${i.price?'¥'+i.price:'—'}</td><td><span class="tag ${act?'g':'y'}">${act?'在期':'已到期'}</span></td></tr>`;}).join('')||'<tr><td colspan="5" class="muted">未挂载 issued.jsonl</td></tr>';
+  $('ml-status').textContent=(d.members||{}).mailConfigured?'SMTP 已配置':'SMTP 未配置（验证码会打印到容器日志）';
 }
 
 /* ---------- 推荐源 ---------- */
@@ -349,6 +438,85 @@ function uploadFiles(id,input){
   xhr.send(fd);
 }
 
-async function loadAll(){try{await loadStats();await loadFeeds();await loadLibrary();}catch(e){console.error(e)}}
+/* ---------- 会员用户 ---------- */
+const SRC={trial:'试用',paid:'付费',redeem:'兑换码',legacy:'旧 key',admin:'赠送',invite:'邀请'};
+const dmy=(ms)=>ms?new Date(ms).toLocaleDateString():'—';
+let CUR_ACC=null;
+async function loadMembers(){
+  const q=$('mb-q').value.trim();
+  const d=await j('/admin/api/accounts?q='+encodeURIComponent(q));
+  $('mb-count').textContent=d.accounts.length+' 个账号';
+  $('mb-rows').innerHTML=d.accounts.map(a=>`<tr class="rowclick" onclick="openAccount(${a.id})"><td>${esc(a.email)}</td>
+    <td><span class="tag ${a.tier==='pro'?'g':'p'}">${a.tier==='pro'?'Pro':'Free'}</span></td>
+    <td>${a.permanent?'永久':dmy(a.until)}</td><td class="muted">${(a.sources||[]).map(x=>SRC[x]||x).join(' / ')||'—'}</td>
+    <td>${a.devices}</td><td class="muted">${dmy(a.created_ms)}</td><td class="muted">${dmy(a.last_login_ms)}</td></tr>`).join('')||'<tr><td colspan="7" class="muted">暂无账号</td></tr>';
+}
+async function openAccount(id){
+  const d=await j('/admin/api/accounts/'+id);CUR_ACC=id;
+  $('mb-detail').classList.add('on');
+  $('md-title').textContent=d.email+' · #'+d.id;
+  $('md-kv').innerHTML=`<div><b>档位</b>${d.tier==='pro'?'Pro':'Free'}${d.trialOnly?'（仅试用）':''}</div><div><b>到期</b>${d.permanent?'永久':dmy(d.until)}</div><div><b>邀请码</b>${esc(d.inviteCode||'')}</div><div><b>邀请人数</b>${(d.invited||[]).length}</div><div><b>注册</b>${dmy(d.createdAt)}</div>`;
+  $('md-ents').innerHTML=d.entitlements.map(e=>`<tr><td>${SRC[e.source]||e.source}</td><td>${dmy(e.start_ms)}</td><td>${e.end_ms?dmy(e.end_ms):'永久'}</td><td class="muted">${esc(e.ref||'')}</td><td>${e.revoked?'<span class="tag y">已撤销</span>':(e.end_ms&&e.end_ms<Date.now()?'<span class="tag p">已过期</span>':'<span class="tag g">有效</span>')}</td><td>${e.revoked?'':`<button class="btn danger" onclick="revokeEnt(${e.id})">撤销</button>`}</td></tr>`).join('')||'<tr><td colspan="6" class="muted">无</td></tr>';
+  $('md-devs').innerHTML=d.devices.map(x=>`<tr><td class="muted">${esc(x.id)}</td><td class="muted">${dmy(x.since)}</td><td><button class="btn danger" onclick="unbind('${esc(x.id)}')">解绑</button></td></tr>`).join('')||'<tr><td colspan="3" class="muted">无</td></tr>';
+  $('md-orders').innerHTML=d.orders.map(o=>`<tr><td>${o.id}</td><td>¥${(o.amount_cents/100).toFixed(2)}</td><td>${OST[o.status]||o.status}</td><td class="muted">${dmy(o.created_ms)}</td></tr>`).join('')||'<tr><td colspan="4" class="muted">无</td></tr>';
+  $('mb-detail').scrollIntoView({behavior:'smooth',block:'start'});
+}
+async function grantUser(){
+  if(!CUR_ACC)return;
+  const body={days:+$('md-days').value||0,months:+$('md-months').value||0,forever:$('md-forever').checked,note:$('md-note').value.trim()};
+  if(!body.forever&&!body.days&&!body.months){alert('填写天数/月数或勾选永久');return;}
+  try{await j('/admin/api/accounts/'+CUR_ACC+'/grant',{method:'POST',headers:{'content-type':'application/json'},body:JSON.stringify(body)});openAccount(CUR_ACC);loadMembers();loadStats();}catch(e){alert(e.message)}
+}
+async function revokeEnt(id){if(!confirm('撤销这条权益？'))return;await j('/admin/api/accounts/'+CUR_ACC+'/revoke',{method:'POST',headers:{'content-type':'application/json'},body:JSON.stringify({entitlementId:id})});openAccount(CUR_ACC);}
+async function unbind(dev){await j('/admin/api/accounts/'+CUR_ACC+'/devices/'+encodeURIComponent(dev),{method:'DELETE'});openAccount(CUR_ACC);}
+
+/* ---------- 订单 ---------- */
+const OST={pending:'未付款',claimed:'<span class="tag y">待确认</span>',paid:'<span class="tag g">已支付</span>',cancelled:'<span class="tag p">已取消</span>'};
+let OD_STATUS='claimed';
+document.querySelectorAll('#od-tabs button').forEach(b=>b.onclick=()=>{document.querySelectorAll('#od-tabs button').forEach(x=>x.classList.toggle('on',x===b));OD_STATUS=b.dataset.st;loadOrders();});
+async function loadOrders(){
+  const d=await j('/admin/api/orders?status='+OD_STATUS);
+  $('od-rows').innerHTML=d.orders.map(o=>`<tr><td><b>${o.id}</b></td><td>${esc(o.email)}</td><td>${(PRICING[o.plan]||{}).label||o.plan} × ${o.qty}（${o.months} 月）</td><td>¥${(o.amount_cents/100).toFixed(2)}</td><td>${OST[o.status]||o.status}</td><td class="muted">${fmt(o.created_ms/1000)}</td><td class="muted">${o.claimed_ms?fmt(o.claimed_ms/1000):'—'}</td>
+    <td>${o.status==='pending'||o.status==='claimed'?`<button class="btn pri" style="padding:4px 10px" onclick="confirmOrder('${o.id}')">确认收款</button> <button class="btn danger" onclick="cancelOrder('${o.id}')">取消</button>`:''}</td></tr>`).join('')||'<tr><td colspan="8" class="muted">没有订单</td></tr>';
+}
+async function confirmOrder(id){if(!confirm('确认已收到订单 '+id+' 的款项？权益将立即到账并发邮件。'))return;try{await j('/admin/api/orders/'+id+'/confirm',{method:'POST',headers:{'content-type':'application/json'},body:'{}'});loadOrders();loadStats();}catch(e){alert(e.message)}}
+async function cancelOrder(id){if(!confirm('取消订单 '+id+'？'))return;await j('/admin/api/orders/'+id+'/cancel',{method:'POST'});loadOrders();loadStats();}
+async function reconcile(){
+  const d=await j('/admin/api/orders/reconcile',{method:'POST',headers:{'content-type':'application/json'},body:JSON.stringify({text:$('rc-text').value})});
+  $('rc-hint').textContent=d.matches.length?`匹配到 ${d.matches.length} 笔`:'没有匹配的待确认订单';
+  $('rc-rows').innerHTML=d.matches.map(o=>`<tr><td><b>${o.id}</b></td><td>${esc(o.email)}</td><td>¥${(o.amount_cents/100).toFixed(2)}</td><td><span class="tag ${o.match.includes('+')?'g':'y'}">${o.match}</span></td><td><button class="btn pri" style="padding:4px 10px" onclick="confirmOrder('${o.id}');setTimeout(reconcile,500)">确认收款</button></td></tr>`).join('');
+}
+
+/* ---------- 兑换码 ---------- */
+const GRANT=(c)=>c.grant_kind==='forever'?'永久':c.grant_kind==='months'?c.grant_value+' 个月':c.grant_value+' 天';
+async function createCodes(){
+  const dt=(id)=>{const v=$(id).value;return v?new Date(v).getTime():null;};
+  const body={count:+$('rd-count').value||1,grantKind:$('rd-kind').value,grantValue:+$('rd-value').value||0,maxUses:$('rd-max').value?+$('rd-max').value:null,validFrom:dt('rd-from'),validUntil:dt('rd-until'),campaign:$('rd-camp').value.trim(),note:$('rd-note').value.trim(),emailTo:$('rd-email').value.trim()};
+  try{const d=await j('/admin/api/redeem',{method:'POST',headers:{'content-type':'application/json'},body:JSON.stringify(body)});
+    $('rd-out').style.display='block';$('rd-codes').value=d.codes.join('\\n');if(d.emailed)alert('已生成并邮件发送给 '+body.emailTo);else if(d.mailError)alert('兑换码已生成，但邮件发送失败：'+d.mailError);loadCodes();}catch(e){alert(e.message)}
+}
+async function loadCodes(){
+  const d=await j('/admin/api/redeem');
+  $('rd-rows').innerHTML=d.codes.map(c=>{const now=Date.now();const expired=c.valid_until_ms&&c.valid_until_ms<now;const full=c.max_uses!=null&&c.uses>=c.max_uses;
+    const st=!c.enabled?'<span class="tag p">已停用</span>':expired?'<span class="tag y">已过期</span>':full?'<span class="tag y">已用完</span>':'<span class="tag g">可用</span>';
+    return `<tr><td><code>${c.code}</code></td><td>${GRANT(c)}</td><td class="muted">${c.valid_from_ms?dmy(c.valid_from_ms):'即时'} → ${c.valid_until_ms?dmy(c.valid_until_ms):'不限'}</td><td>${c.uses} / ${c.max_uses??'∞'}</td><td class="muted">${esc(c.campaign||'')}${c.note?' · '+esc(c.note):''}</td><td>${st}</td>
+    <td><button class="btn" style="padding:3px 9px" onclick="codeUses('${c.code}')">使用记录</button> <button class="btn ${c.enabled?'danger':''}" style="padding:3px 9px" onclick="toggleCode('${c.code}',${c.enabled?0:1})">${c.enabled?'停用':'启用'}</button></td></tr>`;}).join('')||'<tr><td colspan="7" class="muted">还没有兑换码</td></tr>';
+}
+async function toggleCode(code,en){await j('/admin/api/redeem/'+code+'/enabled',{method:'POST',headers:{'content-type':'application/json'},body:JSON.stringify({enabled:!!en})});loadCodes();}
+async function codeUses(code){const d=await j('/admin/api/redeem/'+code+'/uses');$('rd-uses').innerHTML=`<div class="muted" style="margin:8px 0 4px">${code} 使用记录（${d.uses.length}）</div>`+(d.uses.map(u=>`<div class="muted">${fmt(u.at_ms/1000)} · ${esc(u.email)}</div>`).join('')||'<div class="muted">尚未使用</div>');}
+
+/* ---------- 收款与邮件 ---------- */
+async function loadPay(){
+  const d=await j('/admin/api/pay/config');
+  $('py-payee').value=d.payee||'';$('py-note').value=d.note||'';
+  for(const m of ['wechat','alipay']){const img=$('py-'+m);img.style.display=d.methods.includes(m)?'block':'none';if(d.methods.includes(m))img.src='/v1/pay/qr/'+m+'?t='+Date.now();}
+}
+async function savePay(){await j('/admin/api/pay/config',{method:'PUT',headers:{'content-type':'application/json'},body:JSON.stringify({payee:$('py-payee').value.trim(),note:$('py-note').value.trim()})});alert('已保存');}
+async function uploadQr(m,input){const f=input.files[0];if(!f)return;const fd=new FormData();fd.append('file',f);try{await j('/admin/api/pay/qr/'+m,{method:'POST',body:fd});loadPay();}catch(e){alert(e.message)}}
+async function mailTest(){const to=$('ml-to').value.trim();if(!to.includes('@')){alert('填收件邮箱');return;}try{await j('/admin/api/mail/test',{method:'POST',headers:{'content-type':'application/json'},body:JSON.stringify({to})});alert('已发送，请查收（含垃圾箱）');}catch(e){alert(e.message)}}
+
+const LOADERS={members:loadMembers,orders:loadOrders,redeem:loadCodes,pay:loadPay};
+document.querySelectorAll('#nav button').forEach(b=>b.addEventListener('click',()=>{const f=LOADERS[b.dataset.s];if(f)f().catch(e=>console.error(e));}));
+async function loadAll(){try{await loadStats();await loadFeeds();await loadLibrary();const on=document.querySelector('#nav button.on');const f=on&&LOADERS[on.dataset.s];if(f)await f();}catch(e){console.error(e)}}
 loadAll();setInterval(()=>loadStats().catch(()=>{}),15000);
 </script></body></html>"""
