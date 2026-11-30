@@ -19,7 +19,7 @@ function toState(c: Card): FsrsState {
     learning_steps: (c as unknown as { learning_steps?: number }).learning_steps ?? 0,
     reps: c.reps,
     lapses: c.lapses,
-    state: c.state as number,
+    state: c.state,
     last_review: c.last_review ? new Date(c.last_review).toISOString() : undefined,
   };
 }

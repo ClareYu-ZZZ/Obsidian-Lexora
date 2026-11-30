@@ -213,7 +213,7 @@ export async function deleteLesson(plugin: ElpPlugin, notePath: string): Promise
   const dir = normalizePath(notePath.split('/').slice(0, -1).join('/'));
   const folder = plugin.app.vault.getAbstractFileByPath(dir);
   try {
-    if (folder) await plugin.app.vault.trash(folder, true);
+    if (folder) await plugin.app.fileManager.trashFile(folder);
     else if (await plugin.app.vault.adapter.exists(dir)) await plugin.app.vault.adapter.rmdir(dir, true);
   } catch (e) {
     new Notice(`删除失败：${(e as Error).message}`);

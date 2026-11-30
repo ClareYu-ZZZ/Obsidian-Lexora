@@ -113,7 +113,7 @@ export function parseLicenseKey(key: string): { payload: LicensePayload; message
   const signature = b64urlDecode(parts[2]);
   let payload: LicensePayload;
   try {
-    payload = JSON.parse(new TextDecoder().decode(message));
+    payload = JSON.parse(new TextDecoder().decode(message)) as LicensePayload;
   } catch {
     throw new Error('key 内容损坏');
   }

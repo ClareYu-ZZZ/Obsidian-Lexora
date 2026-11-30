@@ -27,11 +27,14 @@ function migrateBook(book: WordBook): void {
   }
   for (const card of book.cards) {
     if (!Array.isArray(card.contexts)) card.contexts = [];
-    if (card.context) {
-      if (card.context.sentence && !card.contexts.some((c) => c.sentence === card.context?.sentence)) {
-        card.contexts.push(card.context);
+    // 迁移 pre-0.2 的单 context 旧字段：经无弃用标记的局部视图读取，避免直接触碰已废弃属性
+    const legacy = card as unknown as { context?: CardContext };
+    if (legacy.context) {
+      const old = legacy.context;
+      if (old.sentence && !card.contexts.some((c) => c.sentence === old.sentence)) {
+        card.contexts.push(old);
       }
-      delete card.context;
+      delete legacy.context;
     }
   }
 }

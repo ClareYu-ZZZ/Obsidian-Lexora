@@ -156,7 +156,7 @@ export class EcdictDictionary {
   async meta(): Promise<{ entries: number; builtAt: string } | null> {
     const raw = await this.storage.readText(`${this.cacheFolder}/meta.json`);
     if (!raw) return null;
-    try { return JSON.parse(raw); } catch { return null; }
+    try { return JSON.parse(raw) as { entries: number; builtAt: string }; } catch { return null; }
   }
 
   invalidate(): void {
