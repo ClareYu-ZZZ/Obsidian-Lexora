@@ -1,105 +1,164 @@
 # Lexora
 
-Weave your notes, feeds and media into English lessons — word books, in-note highlighting, rich hover cards and FSRS-powered review.
+**在 Obsidian 里学英语：把你喜欢的视频、播客和文章变成逐句精听的课程，生词收进单词本，按记忆曲线安排复习。**
 
-Lexora 是一个 Obsidian 英语学习插件：订阅（RSS / 播客 / YouTube / 本地媒体 / 文章）→ 一键生成逐句对齐的学习笔记（生词挖掘、长难句、全文分段、音视频切片）→ 独立播放器（视频 / 音频 / 文本三型，区间播放、跟读录音对比、盲听）→ 词本体系（收词、高亮、悬停词卡、欧路双向同步）→ 背单词（FSRS / SM-2 / Leitner，7 种复习模式）→ 统计打卡。
+*Learn English inside Obsidian: turn videos, podcasts and articles into sentence-by-sentence lessons, collect new words into word books, and review them with spaced repetition. The interface is in Chinese; an English summary is at the end.*
 
-> Available in the Obsidian community plugin directory — search for **Lexora**, or use the direct link: [Install Lexora](https://obsidian.md/plugins?id=lexora).
+<p>
+  <img src="docs/public/screenshots/notes.png" alt="学习笔记：继续上次学习与进度" width="720">
+</p>
 
-## Disclosures
+## 能做什么
 
-Per Obsidian's developer policies, the following applies to this plugin:
+- **订阅你想学的内容**：B 站 UP 主、YouTube 频道、播客、英文新闻和博客，或者直接用本地的视频、音频、文章
+- **一键生成课程**：自动挑出值得学的生词和长难句，全文按句切分，每一句都能单独播放原声
+- **逐句精听与跟读**：区间循环、变速、盲听，录下自己的跟读和原声对比，跟读进度一目了然
+- **边读边收词**：笔记里的生词自动高亮，鼠标悬停看释义和例句，一键收进单词本
+- **科学背单词**：FSRS 记忆算法安排复习；除了认词，还有听音辨意、听写、例句拼写等模式
+- **数据都是你自己的**：课程、单词本都是 vault 里的普通 Markdown 和 JSON 文件，卸载插件也照样能看
 
-- **Network use.** The plugin connects to the internet only for the features you use:
-  - fetching the feeds you subscribe to (RSS/podcast feeds, Bilibili/YouTube metadata and subtitles) directly from your device with your own network identity;
-  - dictionary TTS audio for word pronunciations;
-  - an optional self-hosted or hosted **companion worker** (open source, in `services/worker/` of this repo) for speech-to-text of media without subtitles, audio clipping and TTS;
-  - a once-a-day version check against the GitHub Releases API (no identifiers sent; can be disabled in settings). The plugin never updates itself.
-  - No telemetry: the plugin sends no analytics or usage data.
-- **Payment.** The core plugin is free and fully usable offline. An optional **Pro subscription** unlocks higher generation quotas, worker transcription and advanced review modes. See [Pro & pricing](https://clareyu-zzz.github.io/Obsidian-Lexora/guide/pro.html).
-- **Accounts.** Pro requires an email-verified account (verification code only, no password). The account stores your subscription state and device list — never your notes, vault names or word books.
-- **Local files.** With your permission the plugin reads media files you point it at (for lesson generation) and writes lessons/word books as plain Markdown/JSON inside your vault.
+<p>
+  <img src="docs/public/screenshots/player.png" alt="播放器：逐句精听与跟读打卡" width="300">
+  &nbsp;
+  <img src="docs/public/screenshots/review.png" alt="背单词：听写模式，例句来自你学过的课程" width="520">
+</p>
 
-## Install
+## 安装
 
-1. Obsidian → *Settings → Community plugins* → **Browse**, search for **Lexora** and install
-   (or open [obsidian://show-plugin?id=lexora](obsidian://show-plugin?id=lexora) in a browser).
-2. Enable **Lexora** in *Settings → Community plugins*.
+1. 设置 → 第三方插件 → **浏览**，搜索 **Lexora**，安装并启用
+2. 左侧边栏会出现 Lexora 图标，点它打开主页
 
-> **Migrating from BRAT?** Remove the `ClareYu-ZZZ/Obsidian-Lexora` entry from BRAT's beta list, then install
-> from the directory. Both install into the same folder (`.obsidian/plugins/lexora/`), so your settings,
-> word books and lessons are untouched.
+> 之前用 BRAT 装过测试版？在 BRAT 里移除 `ClareYu-ZZZ/Obsidian-Lexora`，再从插件市场安装即可，设置、单词本和课程都会保留。
 
-### Beta channel (BRAT)
+## 开始之前：必须做的一项配置
 
-Pre-release builds (tags such as `0.16.0-beta.1`) remain available via
-[BRAT](https://github.com/TfTHacker/obsidian42-brat): *Add beta plugin* → `ClareYu-ZZZ/Obsidian-Lexora`.
+**导入词典**。生成课程时要靠词典判断哪些词值得学、属于哪个考试范围，所以第一次使用前需要导入一次（只需一次）：
 
-## Repository layout
+1. 下载开源词典 [ECDICT](https://github.com/skywind3000/ECDICT) 仓库里的 `ecdict.csv`
+2. 把它放进你的 vault 任意位置，例如 `99-Meta/ecdict.csv`
+3. 打开 Lexora 设置 → **词典** → 「词典 CSV 路径」填上这个路径
+4. 点「词典索引」右侧的 **重建索引**，等提示「词典就绪」即可
 
-```
-packages/core/       Host-agnostic engine: dictionary, word books, mining,
-                     subtitles, lesson segmentation, FSRS/SM-2/Leitner review
-packages/obsidian/   The Obsidian plugin (@elp/obsidian), bundled with esbuild
-services/worker/     Self-hosted companion worker (FastAPI + faster-whisper,
-                     Piper TTS, ffmpeg clipping) — Docker image on ghcr
-tools/dictgen/       Self-built dictionary pipeline (wordlists → LLM → shards)
-scripts/             Dev scripts (test runner)
-```
+没导入词典时，查词悬停卡会自动在线获取释义，但生成课程会提示「词典索引未构建」。
 
-## Development
+## 第一节课
 
-```bash
-npm install            # workspaces: @elp/core + @elp/obsidian
-npx tsc --noEmit       # strict type check
-node scripts/test.mjs  # core test suite
-cd packages/obsidian && node esbuild.config.mjs production   # build main.js
-```
+1. 打开主页 → **订阅中心** → 「＋ 添加来源」，从推荐源里挑一个订阅（比如 NPR 新闻播客），或粘贴任意 RSS、播客、B 站 UP 主主页、YouTube 频道链接
+2. 在内容卡片上点 **生成教程**
+3. 生成好的课程出现在 **学习笔记** 页，点开就能逐句听、跟读、收词
+4. 收进单词本的词，到 **背单词** 页按计划复习
 
-Copy `packages/obsidian/{main.js,manifest.json,styles.css}` into `<vault>/.obsidian/plugins/lexora/` to test locally, or use `node esbuild.config.mjs` for watch mode.
+也可以用命令面板（Ctrl/Cmd + P）：「从当前笔记生成教程」把正在看的英文文章变成课程；「从本地媒体生成教程」处理电脑里的视频和音频（带字幕文件可直接生成，没有字幕需要转写服务）。
 
-## Worker
+## 常用配置
 
-The optional self-hosted worker provides transcription (faster-whisper), TTS (Piper), media clipping and subtitle/YouTube endpoints.
+所有配置都在 设置 → Lexora。下面按使用频率排列，大多数保持默认即可。
 
-```bash
-curl -fsSLO https://raw.githubusercontent.com/ClareYu-ZZZ/Obsidian-Lexora/main/services/worker/docker-compose.yml
-docker compose up -d
-docker compose logs | grep 配对码   # pairing code, valid 15 min
-```
+### 教程生成
 
-Then in Obsidian: Lexora settings → companion worker → **Pair…** — enter the host and the 6-digit code; the URL and token are filled in automatically. Auth: loopback requests are unauthenticated; any non-loopback request requires `Authorization: Bearer $LEXORA_TOKEN` (auto-generated and printed on first start if unset).
+| 配置项 | 作用 | 建议 |
+|---|---|---|
+| 收词考试范围 | 只挑这些考试范围里的词作为生词 | 默认 `cet6,ky,toefl,ielts,gre`；基础薄弱可加 `cet4`；留空则只按词频挑 |
+| 每篇生词上限 | 视频 / 文章每篇最多挑多少生词 | 默认 35 / 25，觉得太多就调低 |
+| 长难句条数 / 词频阈值 | 每篇挑几句长难句；比阈值更罕见的词即使不在考试范围也会收 | 默认 12 / 6000 |
+| 教程输出目录 | 课程笔记存放的文件夹 | 默认 `50-Resources/Lexora` |
 
-## Releasing
+### 高亮与查词
 
-- **Plugin**: tag the exact manifest version (no `v` prefix): `git tag 0.15.3 && git push origin 0.15.3`. CI builds and attaches `main.js` / `manifest.json` / `styles.css` to the GitHub Release. Tags containing `-` (e.g. `0.16.0-beta.1`) are marked pre-release (BRAT beta). Keep root `manifest.json`, `packages/obsidian/manifest.json` and `versions.json` in sync when bumping.
-- **Worker**: bump `services/worker/VERSION` and push to main (CI creates the `worker-v<version>` tag and publishes `<version>` + `latest`), or tag `worker-v<semver>` to publish `ghcr.io/clareyu-zzz/elp-worker:<semver>` + `latest`; pushes to `main` touching `services/worker/**` publish `:edge`.
+| 配置项 | 作用 |
+|---|---|
+| 高亮范围 | 只在这些文件夹里高亮生词，每行一个；留空表示全库 |
+| 高亮样式 | 下划线或背景色 |
+| 高亮已掌握的词 | 开启后已掌握的词淡化显示，关闭则不再高亮 |
+| 悬停卡片模糊释义 | 先自己回忆，鼠标移到释义上才显示 |
 
-## Network use disclosure
+### 单词本与发音
 
-Lexora makes network requests only for the features you use:
+| 配置项 | 作用 |
+|---|---|
+| 默认单词本 | 右键快速收词时收进哪个词本；这里也能新建词本 |
+| 收词后自动发音 | 收词时自动读一遍 |
+| 单词发音源 | 推荐「词典真人读音」，最清晰 |
+| 句子朗读引擎 | 例句和课文的朗读。默认使用转写服务的语音（开通 Pro 或自建服务后可用，否则自动用系统语音）；想要更自然的朗读可选 OpenAI TTS，填你自己的 OpenAI API Key，按量计费约 $0.015/千字符 |
 
-- **Dictionary lookups** (free tier fallback): dictionaryapi.dev, dict.youdao.com
-- **Word pronunciation** (dictionary voice source): dict.youdao.com
-- **OpenAI TTS** (opt-in, your own API key): api.openai.com
-- **Eudic sync** (opt-in, your own token): api.frdic.com
-- **Feeds / lessons**: the RSS/podcast/YouTube URLs you subscribe to (plus Invidious instances as a YouTube metadata fallback)
-- **Self-hosted worker** (opt-in): the URL you configure
-- **Update check** (default on, can be disabled): api.github.com releases endpoint, at most once a day, no identifiers sent
-- **Anonymous usage stats** (default on, can be disabled; currently dormant — no endpoint is configured): at most one weekly ping with a random install id, plugin version, platform, tier and coarse counters. Never any note content, vault names or keys. Receiver source: `tools/telemetry/worker.js`
+### B 站与 YouTube（可选）
 
-API keys and tokens are stored locally in the plugin's `data.json` and sent only to their own service.
+- **B 站 SESSDATA**：部分 B 站字幕需要登录才能看到。在浏览器登录 bilibili.com，从 Cookie 里复制 `SESSDATA` 的值填进来即可。只保存在你的电脑上。
+- **YouTube Cookie**：只在你的网络能直接访问 YouTube 时才有用，用于获取需要登录才可见的字幕。填好后可以点「检测直连」确认。在国内网络下插件会自动隐藏 YouTube 相关的推荐源，不影响其他功能。
 
-## Pricing model (open core)
+### 欧路词典同步（可选）
 
-All code in this repository is MIT-licensed and the free tier works forever: subscriptions, lesson generation from articles and subtitles, word books, highlighting, hover cards, the bundled self-built dictionary, Eudic sync, and the four basic review modes.
+已经在用欧路词典背单词的话，可以双向打通：
 
-**Lexora Pro** (monthly or yearly subscription — every license key carries an expiry; offline Ed25519 verification, no account, no phone-home) unlocks:
-- Worker heavy-compute features: ASR transcription, media clipping, YouTube download
-- Advanced review modes: listening, dictation, cloze spelling
-- A higher lesson-generation quota: 20 lessons per month (free tier: 5 per month)
+1. 在 [my.eudic.net](https://my.eudic.net) → 开放 API 获取 token，填进「欧路开放 API token」
+2. 点 **拉取词本列表**，在「目标生词本」里选一个
+3. 打开「收词时自动同步到欧路」，以后在 Obsidian 收的词会自动出现在手机欧路里
+4. 想把欧路里已有的生词本搬进来，点「从欧路导入词本到 Lexora」
 
-Every Pro feature starts a one-time 14-day full-feature trial on first use. The proprietary dictionary data pipeline output (`tools/dictgen/raw`, `out`) is a separate commercial data asset and is not part of this repository or its MIT grant.
+### 已经认识的词
+
+有一份自己已经掌握的单词清单（一行一个词）？放进 vault，在 设置 → **导入** 填上路径，然后执行命令「导入已掌握词表」，这些词就不会再被当作生词挑出来。
+
+## 没有字幕的视频和播客
+
+有字幕的内容（大部分 B 站、YouTube 视频和带字幕的本地视频）可以直接生成课程。没有字幕的音视频需要先做语音转写，有两种方式：
+
+- **用 Lexora Pro**：在主页「订阅」页签登录后自动可用，不需要任何额外设置
+- **自己部署转写服务**：适合有 NAS 或闲置电脑的用户，部署方法见 [伴侣服务文档](https://clareyu-zzz.github.io/Obsidian-Lexora/guide/worker.html)。部署好后在 设置 → **伴侣服务** 点「配对…」，输入服务地址和 6 位配对码即可
+
+## 免费版与 Pro
+
+免费版可以一直用，不需要注册账号。Pro 面向重度用户：
+
+| | 免费版 | Pro |
+|---|---|---|
+| 每月生成课程 | 10 篇 | 20 篇 |
+| 无字幕音视频转写 | — | 每月 10 次 |
+| 听音辨意 / 听写 / 例句拼写复习 | — | ✓ |
+| 可用设备 | 1 台 | 3 台 |
+
+价格：**月付 ¥25 / 季付 ¥68 / 年付 ¥198**。
+
+**怎么开通**：主页 → **订阅** 页签 → 输入邮箱收验证码登录。新账号自动获得 **3 天 Pro 试用**（含 3 次转写）。选好套餐后扫码付款并备注订单号，确认到账后自动生效，邮箱会收到回执。
+
+- **邀请好友**：订阅页有你的专属邀请码，好友注册你得 7 天 Pro，好友首次付费你再得 1 个月
+- **兑换码**：活动发放的兑换码在订阅页输入即可到账
+- **换设备**：在订阅页的设备列表里解绑旧设备
+
+详细说明见 [Pro 与订阅](https://clareyu-zzz.github.io/Obsidian-Lexora/guide/pro.html)。
+
+## 常见问题
+
+**手机上能用吗？** 能。课程、单词本、复习进度随 vault 同步。B 站高清本地播放和读取本地音视频文件仅限电脑端。
+
+**数据存在哪里？** 都在你的 vault 里：课程笔记在教程输出目录（默认 `50-Resources/Lexora`），单词本、复习记录和订阅列表在 `English/` 文件夹，都是普通文件，可以随 vault 一起同步和备份。
+
+**会上传我的笔记吗？** 不会。见下方「隐私与网络」。
+
+## 隐私与网络
+
+- **只在你用到的功能上联网**：拉取你订阅的内容、获取单词读音和在线释义、你自己开启的欧路同步和 OpenAI 朗读、你配置的转写服务，以及每天最多一次的新版本检查（可在设置 → 更新 中关闭；插件不会自行下载更新）
+- **不收集使用数据**：插件没有任何统计或埋点
+- **账号仅用于 Pro**：只需要邮箱验证码，账号里只有订阅状态和设备列表，不包含你的笔记、vault 名称或单词本
+- **密钥只存本地**：B 站 SESSDATA、YouTube Cookie、欧路 token、OpenAI Key 都只保存在本机，只发送给各自对应的服务
+- **本地文件**：只读取你主动选中用来生成课程的媒体文件，生成结果以普通 Markdown / JSON 写入你的 vault
+
+## 反馈与支持
+
+- 使用文档：[clareyu-zzz.github.io/Obsidian-Lexora](https://clareyu-zzz.github.io/Obsidian-Lexora/)
+- 问题反馈与建议：[GitHub Issues](https://github.com/ClareYu-ZZZ/Obsidian-Lexora/issues)
+- 想参与开发或自建服务：[开发者指南](DEVELOPMENT.md)
+
+## English summary
+
+Lexora is an English-learning plugin for Obsidian, primarily for Chinese-speaking learners (the interface is in Chinese).
+
+- Subscribe to Bilibili, YouTube, podcasts, RSS and articles, or use local media.
+- Generate a lesson from any item: new words and long sentences are picked out, and every sentence can be replayed from the original audio or video.
+- Practise with a sentence-by-sentence player (loop, speed, shadowing with recording), collect words with in-note highlighting and hover cards, and review them with FSRS.
+- **Required setup:** download `ecdict.csv` from [ECDICT](https://github.com/skywind3000/ECDICT), put it in your vault, set its path under *Settings → Lexora → 词典*, then click *重建索引* (rebuild index).
+
+**Disclosures.** *Network:* requests are made only for features you use (your subscribed feeds, word audio and online definitions, opt-in Eudic sync and OpenAI TTS with your own keys, the transcription service you configure, and a daily GitHub release check that can be turned off; the plugin never updates itself). *No telemetry.* *Payment:* the core plugin is free; an optional Pro subscription adds transcription, advanced review modes and higher quotas. *Account:* Pro requires an email-verified account that stores only subscription state and a device list, never notes or word books. *Local files:* the plugin reads only media you choose for a lesson and writes plain Markdown/JSON into your vault.
 
 ## License
 

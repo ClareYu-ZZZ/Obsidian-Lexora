@@ -1,9 +1,9 @@
 {
   "id": "lexora",
   "name": "Lexora",
-  "version": "0.33.2",
+  "version": "0.33.3",
   "minAppVersion": "1.7.2",
-  "description": "Weave your notes, feeds and media into English lessons — word books, in-note highlighting, rich hover cards and FSRS-powered review.",
+  "description": "Turn videos, podcasts and articles into sentence-by-sentence English lessons, collect new words as you read, and review them on a smart schedule.",
   "author": "baohua",
   "isDesktopOnly": false,
   "authorUrl": "https://github.com/ClareYu-ZZZ"
