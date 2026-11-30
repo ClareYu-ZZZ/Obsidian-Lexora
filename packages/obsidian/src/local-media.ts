@@ -99,7 +99,7 @@ async function importPickedFile(plugin: ElpPlugin, picked: File): Promise<void> 
       if (picked.size > 1.8 * 1024 ** 3) {
         throw new Error('文件超过 1.8GB，移动端无法导入，请在电脑上操作');
       }
-      file = await plugin.app.vault.createBinary(dest, await readPickedFile(picked)) as TFile;
+      file = await plugin.app.vault.createBinary(dest, await readPickedFile(picked));
     }
     notice.hide();
     if (file) await onMediaPicked(plugin, file);
@@ -224,7 +224,7 @@ async function mediaForTranscribe(plugin: ElpPlugin, media: TFile, notice: Notic
   const srcAbs = pathMod.join(base, ...media.path.split('/'));
   const tmp = pathMod.join(os.tmpdir(), `lexora-audio-${Date.now()}.m4a`);
   const run = (args: string[]) => new Promise<void>((resolve, reject) => {
-    execFile(ffmpeg, args, { maxBuffer: 1 << 24 }, (err) => (err ? reject(err) : resolve()));
+    execFile(ffmpeg, args, { maxBuffer: 1 << 24 }, (err) => (err ? reject(err instanceof Error ? err : new Error('ffmpeg 进程失败')) : resolve()));
   });
   try {
     notice.setMessage('抽取音轨中（无损）…');
@@ -241,7 +241,7 @@ async function mediaForTranscribe(plugin: ElpPlugin, media: TFile, notice: Notic
     new Notice(`音轨 ${(stat.size / 1048576).toFixed(0)}MB（原视频 ${(media.stat.size / 1048576).toFixed(0)}MB）`, 5000);
     return {
       name: `${media.basename}.m4a`,
-      bytes: buf.buffer.slice(buf.byteOffset, buf.byteOffset + buf.byteLength) as ArrayBuffer,
+      bytes: buf.buffer.slice(buf.byteOffset, buf.byteOffset + buf.byteLength),
     };
   } finally {
     try { fs.rmSync(tmp, { force: true }); } catch { /* 忽略清理失败 */ }

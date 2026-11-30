@@ -157,7 +157,7 @@ export class WorkerClient {
       url: `${this.base()}/v1/jobs`,
       method: 'POST',
       contentType: `multipart/form-data; boundary=${boundary}`,
-      body: body.buffer as ArrayBuffer,
+      body: body.buffer,
       headers: this.headers(),
     });
     return (created.json as { id: string }).id;

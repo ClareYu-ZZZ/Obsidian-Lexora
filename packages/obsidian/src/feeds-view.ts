@@ -31,7 +31,7 @@ function renderSafeHtml(parent: HTMLElement, html: string): void {
         el.removeAttribute(attr.name);
       }
     }
-    if (el instanceof HTMLAnchorElement) {
+    if (el.instanceOf(HTMLAnchorElement)) {
       el.setAttribute('target', '_blank');
       el.setAttribute('rel', 'noopener');
     }
@@ -132,13 +132,13 @@ export class FeedsPanel {
       });
       chip.createSpan({ text: f.name });
       chip.onclick = () => void this.select(f.id);
-      chip.oncontextmenu = async (e) => {
+      chip.oncontextmenu = (e) => {
         e.preventDefault();
-        if (window.confirm(`删除订阅「${f.name}」？`)) {
+        new ConfirmModal(this.app, `删除订阅「${f.name}」？`, '该订阅的已生成课程不受影响。', '删除', async () => {
           await this.plugin.feeds.remove(f.id);
           if (this.selectedId === f.id) this.selectedId = null;
           this.render();
-        }
+        }).open();
       };
     }
     iconButton(bar, 'plus', '添加来源（订阅 / 本地）', () => new AddFeedModal(this.app, this.plugin, () => {
@@ -255,7 +255,7 @@ export class FeedsPanel {
     iconButton(head, 'arrow-left', '返回列表', () => { this.detail = null; this.render(); });
     head.createDiv({ cls: 'elp-reader-title', text: item.title || '(无标题)' });
     const acts = head.createDiv({ cls: 'elp-reader-acts' });
-    if (item.link) iconButton(acts, 'external-link', '打开原文', () => window.open(item.link, '_blank'));
+    if (item.link) iconButton(acts, 'external-link', '打开原文', () => { window.open(item.link, '_blank'); });
     if (feed) this.buildItemActions(acts, feed, item, this.plugin.feeds.lessonFor(item.id));
 
     const body = root.createDiv({ cls: 'elp-reader-body' });

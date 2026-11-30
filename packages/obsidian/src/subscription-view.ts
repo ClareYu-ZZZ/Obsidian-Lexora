@@ -56,16 +56,16 @@ export class SubscriptionPanel {
     const emailRow = new Setting(card).setName('邮箱').addText((t) => {
       t.setPlaceholder('you@example.com').onChange((v) => { email = v.trim(); });
       t.inputEl.type = 'email';
-      t.inputEl.style.width = '240px';
+      t.inputEl.addClass('elp-input-240');
     });
     const codeRow = new Setting(card).setName('验证码').setDesc('先点「获取验证码」，没收到请查看垃圾邮件').addText((t) => {
       t.setPlaceholder('6 位数字').onChange((v) => { code = v.trim(); });
-      t.inputEl.style.width = '120px';
+      t.inputEl.addClass('elp-input-120');
       t.inputEl.addEventListener('keydown', (e) => { if (e.key === 'Enter') void doLogin(); });
     });
     new Setting(card).setName('邀请码（选填）').setDesc('好友的 6 位邀请码').addText((t) => {
       t.setPlaceholder('814317').onChange((v) => { invite = v.trim(); });
-      t.inputEl.style.width = '120px';
+      t.inputEl.addClass('elp-input-120');
     });
     const actions = new Setting(card);
     actions.addButton((b) => b.setButtonText('获取验证码').onClick(async () => {
@@ -225,7 +225,7 @@ export class SubscriptionPanel {
     const card = root.createDiv({ cls: 'elp-sub-card' });
     const st = me.inviteStats ?? { count: me.invited.length, signupRewards: 0, paidRewards: 0, cap: 20 };
     const row = new Setting(card).setName('邀请码').setDesc(`好友注册时填入你的邀请码：对方到账 3 天试用，你得 7 天 Pro（上限 ${st.cap} 次）；好友首次付费你再得 1 个月`);
-    row.addText((t) => { t.setValue(me.inviteCode); t.inputEl.readOnly = true; t.inputEl.style.width = '110px'; t.inputEl.style.letterSpacing = '2px'; });
+    row.addText((t) => { t.setValue(me.inviteCode); t.inputEl.readOnly = true; t.inputEl.addClass('elp-invite-code'); });
     row.addButton((b) => b.setButtonText('复制').onClick(() => { void navigator.clipboard.writeText(me.inviteCode); new Notice('邀请码已复制'); }));
     const stats = card.createDiv({ cls: 'elp-sub-grid' });
     const cell = (k: string, v: string) => { const c = stats.createDiv({ cls: 'elp-sub-cell' }); c.createSpan({ cls: 'elp-sub-k', text: k }); c.createSpan({ cls: 'elp-sub-v', text: v }); };
@@ -250,7 +250,7 @@ export class SubscriptionPanel {
     const card = root.createDiv({ cls: 'elp-sub-card' });
     let code = '';
     const row = new Setting(card).setName('兑换码').setDesc('输入兑换码兑换会员时长；每个兑换码每个账号仅可使用一次。也可粘贴旧版 LEXORA1.… key 导入剩余时长');
-    row.addText((t) => { t.setPlaceholder('LX-XXXX-XXXX-XXXX').onChange((v) => { code = v.trim(); }); t.inputEl.style.width = '220px'; });
+    row.addText((t) => { t.setPlaceholder('LX-XXXX-XXXX-XXXX').onChange((v) => { code = v.trim(); }); t.inputEl.addClass('elp-input-220'); });
     row.addButton((b) => b.setButtonText('兑换').setCta().onClick(async () => {
       if (!code) return;
       b.setDisabled(true);

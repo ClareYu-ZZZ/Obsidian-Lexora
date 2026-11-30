@@ -48,7 +48,7 @@ function biliGet(url: string, headers: Record<string, string>): Promise<BiliResp
 
 function safeJson(r: { text: string }): Record<string, unknown> | null {
   try {
-    const v = JSON.parse(r.text);
+    const v: unknown = JSON.parse(r.text);
     return v && typeof v === 'object' ? (v as Record<string, unknown>) : null;
   } catch {
     return null;

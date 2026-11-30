@@ -202,11 +202,11 @@ export class BooksPanel {
     const y = (v: number) => H - 20 - (v / max) * (H - 44);
 
     const ns = 'http://www.w3.org/2000/svg';
-    const svg = document.createElementNS(ns, 'svg');
+    const svg = activeDocument.createElementNS(ns, 'svg');
     svg.setAttribute('viewBox', `0 0 ${W} ${H}`);
     svg.addClass('elp-chart-svg');
     const barEl = (x: number, v: number, cls: string) => {
-      const r = document.createElementNS(ns, 'rect');
+      const r = activeDocument.createElementNS(ns, 'rect');
       r.setAttribute('x', String(x));
       r.setAttribute('y', String(y(v)));
       r.setAttribute('width', String(bw));
@@ -220,7 +220,7 @@ export class BooksPanel {
       barEl(cx - bw - 1, d.new, 'elp-bar-new');
       barEl(cx + 1, d.review, 'elp-bar-review');
       if (i % 3 === 0 || i === days.length - 1) {
-        const t = document.createElementNS(ns, 'text');
+        const t = activeDocument.createElementNS(ns, 'text');
         t.setAttribute('x', String(cx));
         t.setAttribute('y', String(H - 6));
         t.setAttribute('text-anchor', 'middle');
@@ -254,17 +254,17 @@ export class BooksPanel {
     const y = (v: number) => H - 20 - (v / max) * (H - 44);
 
     const ns = 'http://www.w3.org/2000/svg';
-    const svg = document.createElementNS(ns, 'svg');
+    const svg = activeDocument.createElementNS(ns, 'svg');
     svg.setAttribute('viewBox', `0 0 ${W} ${H}`);
     svg.addClass('elp-chart-svg');
-    const path = document.createElementNS(ns, 'path');
+    const path = activeDocument.createElementNS(ns, 'path');
     path.setAttribute('d', series.map((v, i) => `${i ? 'L' : 'M'}${x(i)} ${y(v)}`).join(''));
     path.setAttribute('class', 'elp-line-progress');
     path.setAttribute('fill', 'none');
     svg.appendChild(path);
     days.forEach((d, i) => {
       if (i % 3 === 0 || i === days.length - 1) {
-        const t = document.createElementNS(ns, 'text');
+        const t = activeDocument.createElementNS(ns, 'text');
         t.setAttribute('x', String(x(i)));
         t.setAttribute('y', String(H - 6));
         t.setAttribute('text-anchor', 'middle');

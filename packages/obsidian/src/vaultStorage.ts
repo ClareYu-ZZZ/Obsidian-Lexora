@@ -66,9 +66,9 @@ export class VaultStorage implements StorageAdapter {
     let cur = '';
     for (const part of parts) {
       cur = cur ? `${cur}/${part}` : part;
-      // eslint-disable-next-line no-await-in-loop
+       
       if (!(await this.vault.adapter.exists(cur))) {
-        // eslint-disable-next-line no-await-in-loop
+         
         await this.vault.adapter.mkdir(cur).catch(() => { /* raced */ });
       }
     }

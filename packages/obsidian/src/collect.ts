@@ -145,7 +145,7 @@ export class CollectModal extends Modal {
 
     const lemma = this.entry?.lemma ?? this.surface.toLowerCase();
     const head = contentEl.createDiv({ cls: 'elp-card-head' });
-    head.createEl('div', { cls: 'elp-card-word', text: lemma });
+    head.createDiv({ cls: 'elp-card-word', text: lemma });
     const sub = head.createDiv({ cls: 'elp-card-sub' });
     if (this.entry?.phoneticUS) sub.createSpan({ cls: 'elp-card-phonetic', text: `美 ${this.entry.phoneticUS}` });
     iconButton(sub, 'volume-2', '发音', () => pronounce(lemma));

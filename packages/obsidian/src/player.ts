@@ -57,7 +57,7 @@ export function registerPlayer(plugin: ElpPlugin): void {
   });
 
   // ---- ▶ 跳转：全局事件委托，阅读/实时预览通吃 ----
-  plugin.registerDomEvent(document, 'click', (ev) => {
+  plugin.registerDomEvent(activeDocument, 'click', (ev) => {
     const span = (ev.target as HTMLElement | null)?.closest?.('.lexora-jump') as HTMLElement | null;
     if (!span) return;
     ev.preventDefault();
@@ -257,13 +257,14 @@ function buildClipPill(plugin: ElpPlugin, notePath: string, rel: string): HTMLEl
     });
     audio.addEventListener('timeupdate', () => {
       if (!audio!.duration) return;
-      fill.style.width = `${(audio!.currentTime / audio!.duration) * 100}%`;
+      fill.removeClass('elp-bar-zero');
+      fill.setCssProps({ width: `${(audio!.currentTime / audio!.duration) * 100}%` });
       time.setText(fmtTime(audio!.currentTime));
     });
     audio.addEventListener('play', () => { wrap.addClass('is-playing'); setIcon(icon, 'pause'); });
     audio.addEventListener('pause', () => { wrap.removeClass('is-playing'); setIcon(icon, 'play'); });
     audio.addEventListener('ended', () => {
-      fill.style.width = '0%';
+      fill.addClass('elp-bar-zero');
       if (audio!.duration) time.setText(fmtTime(audio!.duration));
     });
     audio.addEventListener('error', () => new Notice(`切片不存在：${rel}`));
@@ -479,7 +480,7 @@ export class PlayerController {
         if (!String(e.origin).includes('youtube')) return;
         if (e.source !== iframe.contentWindow) return;
         try {
-          const msg = typeof e.data === 'string' ? JSON.parse(e.data) : e.data;
+          const msg = (typeof e.data === 'string' ? JSON.parse(e.data) : e.data) as { event?: string; info?: { currentTime?: number } };
           if (msg.event === 'onReady' || msg.event === 'initialDelivery') {
             if (!backend.ready) {
               backend.ready = true;
@@ -559,7 +560,7 @@ export class PlayerController {
         if (old.playing) { el.playbackRate = this.rate; void el.play(); }
       }, { once: true });
       old.iframe.src = 'about:blank';
-      old.iframe.style.display = 'none';
+      old.iframe.addClass('is-hidden');
       this.backend = { kind: 'local', el };
       wrap.createDiv({ cls: 'elp-stream-badge', text: '高精度流' });
     } catch (e) {
@@ -766,13 +767,13 @@ export class PlayerController {
     this.recordProgress();
     if (this.transcriptEl) {
       this.transcriptEl.querySelectorAll('.elp-ts-sent').forEach((n) => {
-        if (!(n instanceof HTMLElement)) return;
+        if (!(n.instanceOf(HTMLElement))) return;
         const i = Number(n.getAttr('data-idx'));
         n.toggleClass('is-current', i === this.current);
         n.toggleClass('is-past', this.current >= 0 && i < this.current);
       });
       const cur = this.transcriptEl.querySelector(`.elp-ts-sent[data-idx="${this.current}"]`);
-      if (cur instanceof HTMLElement) {
+      if (cur?.instanceOf(HTMLElement)) {
         if (this.transcriptEl.hasClass('elp-ts-scrollbox')) {
           // 只滚字幕盒自身，绝不带动面板（否则视频会被顶出视口）
           const top = Math.max(0, cur.offsetTop - this.transcriptEl.clientHeight / 2 + cur.offsetHeight / 2);

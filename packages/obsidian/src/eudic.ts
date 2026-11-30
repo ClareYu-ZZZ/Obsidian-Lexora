@@ -84,7 +84,7 @@ export class EudicClient {
         let entry: WordEntry | null = null;
         if (dictReady) entry = await this.plugin.dict.lookup(w);
         if (!entry) entry = { lemma: w, phoneticUS: '', senses: [], tags: [], variants: [] };
-        // eslint-disable-next-line no-await-in-loop
+         
         await this.plugin.store.collect(book.id, entry);
         added++;
       }
@@ -166,7 +166,7 @@ export class EudicClient {
     try {
       for (let i = 0; i < lemmas.length; i += 50) {
         notice.setMessage(`推送到欧路 ${Math.min(i + 50, lemmas.length)}/${lemmas.length}…`);
-        // eslint-disable-next-line no-await-in-loop
+         
         await this.addWords(lemmas.slice(i, i + 50));
       }
       notice.setMessage(`已推送 ${lemmas.length} 词到欧路「${this.plugin.settings.eudicCategoryName}」`);

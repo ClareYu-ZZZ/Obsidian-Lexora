@@ -32,7 +32,8 @@ export async function refreshRecommended(plugin: ElpPlugin): Promise<boolean> {
   if (c && Date.now() - c.at < 10 * 60_000) return false;
   try {
     const res = await requestUrl({ url: `${OFFICIAL_BASE}/v1/recommended-feeds`, throw: false });
-    const feeds = res.status === 200 ? res.json?.feeds : null;
+    const body = res.json as { feeds?: unknown } | undefined;
+    const feeds = res.status === 200 ? body?.feeds : null;
     if (!Array.isArray(feeds) || feeds.length === 0) return false;
     const TYPE_HINT: Record<string, string> = { bilibili: 'B站', rss: '播客', article: '文章', youtube: 'YouTube' };
     plugin.settings.officialFeedsCache = {
@@ -88,7 +89,8 @@ export async function renderLibrarySection(
   let cols: LibraryCollection[] = [];
   try {
     const res = await requestUrl({ url: `${OFFICIAL_BASE}/v1/library`, throw: false });
-    if (res.status === 200 && Array.isArray(res.json?.collections)) cols = res.json.collections;
+    const cbody = res.json as { collections?: typeof cols } | undefined;
+    if (res.status === 200 && Array.isArray(cbody?.collections)) cols = cbody.collections;
   } catch { /* 下面按空处理 */ }
   wrap.empty();
   if (cols.length === 0) {
@@ -160,14 +162,14 @@ export async function renderLibrarySection(
               listenBtn.setText('⏸ 停止');
               barWrap.removeClass('is-hidden');
               const au = player;
-              const onT = () => { if (au.duration) bar.style.width = `${(au.currentTime / au.duration) * 100}%`; };
+              const onT = () => { if (au.duration) { bar.removeClass('elp-bar-zero'); bar.setCssProps({ width: `${(au.currentTime / au.duration) * 100}%` }); } };
               au.addEventListener('timeupdate', onT);
               au.onended = () => { stop(); listenBtn.setText('▶ 试听'); barWrap.addClass('is-hidden'); };
               cleanup = () => {
                 au.removeEventListener('timeupdate', onT);
                 listenBtn.setText('▶ 试听');
                 barWrap.addClass('is-hidden');
-                bar.style.width = '0%';
+                bar.addClass('elp-bar-zero');
               };
             };
           }

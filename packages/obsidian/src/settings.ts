@@ -1,8 +1,7 @@
 import { App, FuzzySuggestModal, Modal, Notice, PluginSettingTab, Setting, requestUrl } from 'obsidian';
-import { TextInputModal } from './ui';
 import type ElpPlugin from './main';
 import { fetchOpenaiTts } from './audio';
-import { TELEMETRY_ENDPOINT, checkForUpdate } from './telemetry';
+import { checkForUpdate } from './updates';
 
 export interface ElpSettings {
   /** Vault-relative path to the dictionary csv (ECDICT format). */
@@ -66,8 +65,6 @@ export interface ElpSettings {
   lessonUsage?: { month: string; used: number };
   /** ---- 更新与统计 ---- */
   updateCheckEnabled: boolean;
-  telemetryEnabled: boolean;
-  installId?: string;
   /** Bilibili SESSDATA（可选，仅用于拉取 CC 字幕；部分字幕需登录可见）。 */
   bilibiliSessdata?: string;
   /** YouTube Cookie（可选，仅本机直连 YouTube 时附带；用于绕过 bot 校验/看登录可见字幕）。 */
@@ -77,7 +74,6 @@ export interface ElpSettings {
   /** 每篇教程最近学习位置（notePath → 句序/总句数/时间戳），上限 100 条按时间淘汰。 */
   lessonProgress?: Record<string, { idx: number; total: number; at: number }>;
   lastUpdateCheckAt?: number;
-  lastPingAt?: number;
   lastNotifiedVersion?: string;
 }
 
@@ -113,7 +109,6 @@ export const DEFAULT_SETTINGS: ElpSettings = {
   vocabTests: [],
   licenseKey: '',
   updateCheckEnabled: true,
-  telemetryEnabled: true,
 };
 
 export function mineLevelsOf(s: ElpSettings): string[] {
@@ -173,7 +168,7 @@ export class ElpSettingTab extends PluginSettingTab {
         t.setPlaceholder('LEXORA1.…')
           .setValue(this.plugin.settings.licenseKey)
           .onChange((v) => { this.plugin.settings.licenseKey = v.trim(); });
-        t.inputEl.style.width = '100%';
+        t.inputEl.addClass('elp-input-full');
       })
       .addButton((b) => b.setButtonText('应用').setCta().onClick(async () => {
         await this.plugin.saveSettings();
@@ -192,7 +187,7 @@ export class ElpSettingTab extends PluginSettingTab {
           await this.plugin.saveSettings();
         });
         t.inputEl.type = 'password';
-        t.inputEl.style.width = '240px';
+        t.inputEl.addClass('elp-input-240');
       });
 
     new Setting(containerEl).setName('YouTube').setHeading();
@@ -205,7 +200,7 @@ export class ElpSettingTab extends PluginSettingTab {
           await this.plugin.saveSettings();
         });
         t.inputEl.type = 'password';
-        t.inputEl.style.width = '240px';
+        t.inputEl.addClass('elp-input-240');
       })
       .addButton((b) => b.setButtonText('检测直连').onClick(async () => {
         const { probeOverseas } = await import('./yt-net');
@@ -594,16 +589,6 @@ export class ElpSettingTab extends PluginSettingTab {
       .addButton((b) =>
         b.setButtonText('立即检查').onClick(() => void checkForUpdate(this.plugin, true)),
       );
-    new Setting(containerEl)
-      .setName('匿名使用统计')
-      .setDesc('每周最多一个匿名 ping：随机安装 ID、版本、平台、档位与粗粒度计数。不含任何笔记内容、vault 信息或密钥。' +
-        (TELEMETRY_ENDPOINT ? '' : '（当前统计端点未启用，不会发送任何数据）'))
-      .addToggle((t) =>
-        t.setValue(this.plugin.settings.telemetryEnabled).onChange(async (v) => {
-          this.plugin.settings.telemetryEnabled = v;
-          await this.plugin.saveSettings();
-        }),
-      );
 
     new Setting(containerEl).setName('导入').setHeading();
 
@@ -652,7 +637,7 @@ class WorkerPairModal extends Modal {
       .setName('服务地址')
       .addText((t) => {
         t.setPlaceholder('http://<nas>:8321').setValue(url).onChange((v) => (url = v.trim()));
-        t.inputEl.style.width = '220px';
+        t.inputEl.addClass('elp-input-220');
       });
     new Setting(contentEl)
       .setName('配对码')
@@ -673,13 +658,14 @@ class WorkerPairModal extends Modal {
             body: JSON.stringify({ code }),
             throw: false,
           });
-          if (res.status !== 200 || !res.json?.token) {
-            const detail = res.json?.detail ?? `HTTP ${res.status}`;
+          const body = res.json as { token?: string; detail?: string } | undefined;
+        if (res.status !== 200 || !body?.token) {
+            const detail = body?.detail ?? `HTTP ${res.status}`;
             new Notice(`配对失败：${detail}`);
             return;
           }
           this.plugin.settings.workerUrl = base;
-          this.plugin.settings.workerToken = String(res.json.token);
+          this.plugin.settings.workerToken = body.token;
           await this.plugin.saveSettings();
           const caps = await this.plugin.worker.capabilities();
           new Notice(caps ? `配对成功：${caps.name} ✓` : '已保存 token，但能力检查未通过，请点「测试连接」排查');

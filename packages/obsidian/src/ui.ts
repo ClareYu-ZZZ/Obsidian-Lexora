@@ -5,7 +5,7 @@ export function iconButton(
   parent: HTMLElement,
   icon: string,
   label: string,
-  onClick: (ev: MouseEvent) => void,
+  onClick: (ev: MouseEvent) => void | Promise<void>,
   cls = '',
 ): HTMLButtonElement {
   const btn = parent.createEl('button', {
@@ -15,7 +15,7 @@ export function iconButton(
   setIcon(btn, icon);
   btn.addEventListener('click', (ev) => {
     ev.stopPropagation();
-    onClick(ev);
+    void onClick(ev);
   });
   return btn;
 }
@@ -52,7 +52,7 @@ export class TextInputModal extends Modal {
     app: App,
     private title: string,
     initial: string,
-    private onSubmit: (value: string) => void,
+    private onSubmit: (value: string) => void | Promise<void>,
     private placeholder = '',
   ) {
     super(app);
@@ -71,7 +71,7 @@ export class TextInputModal extends Modal {
       const v = this.value.trim();
       if (!v) return;
       this.close();
-      this.onSubmit(v);
+      void this.onSubmit(v);
     };
     input.addEventListener('keydown', (e) => { if (e.key === 'Enter') { e.preventDefault(); submit(); } });
     new Setting(this.contentEl)
@@ -89,7 +89,7 @@ export class ConfirmModal extends Modal {
     private title: string,
     private message: string,
     private ctaText: string,
-    private onConfirm: () => void,
+    private onConfirm: () => void | Promise<void>,
   ) {
     super(app);
   }
@@ -98,7 +98,7 @@ export class ConfirmModal extends Modal {
     this.contentEl.createEl('h3', { text: this.title });
     this.contentEl.createEl('p', { text: this.message });
     new Setting(this.contentEl)
-      .addButton((b) => b.setButtonText(this.ctaText).setWarning().onClick(() => { this.close(); this.onConfirm(); }))
+      .addButton((b) => b.setButtonText(this.ctaText).setCta().onClick(() => { this.close(); void this.onConfirm(); }))
       .addButton((b) => b.setButtonText('取消').onClick(() => this.close()));
   }
 

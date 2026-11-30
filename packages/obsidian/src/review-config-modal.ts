@@ -68,12 +68,12 @@ export class ReviewConfigModal extends Modal {
     new Setting(contentEl)
       .setName('每日新词数')
       .addSlider((s) =>
-        s.setLimits(5, 100, 5).setDynamicTooltip().setValue(cfg.newPerDay)
+        s.setLimits(5, 100, 5).setValue(cfg.newPerDay)
           .onChange((v) => { cfg.newPerDay = v; save({ newPerDay: v }); }));
     new Setting(contentEl)
       .setName('每日复习上限')
       .addSlider((s) =>
-        s.setLimits(20, 500, 20).setDynamicTooltip().setValue(cfg.reviewsPerDay)
+        s.setLimits(20, 500, 20).setValue(cfg.reviewsPerDay)
           .onChange((v) => { cfg.reviewsPerDay = v; save({ reviewsPerDay: v }); }));
 
     new Setting(contentEl).addButton((b) =>

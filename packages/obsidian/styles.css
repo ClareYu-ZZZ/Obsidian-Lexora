@@ -2049,3 +2049,11 @@ body.elp-style-background .elp-word {
 .elp-pay-qr { display: block; width: 240px; height: 240px; object-fit: contain; margin: 6px auto 10px; background: #fff; border-radius: 10px; padding: 8px; }
 .elp-pay-actions { display: flex; gap: 8px; justify-content: flex-end; align-items: center; margin-top: 12px; flex-wrap: wrap; }
 .elp-pay-wait { flex: 1; font-size: 12px; color: var(--text-muted); }
+
+/* 工具类（上架审查：禁止 JS 内联静态样式） */
+.elp-input-full { width: 100%; }
+.elp-input-240 { width: 240px; }
+.elp-input-220 { width: 220px; }
+.elp-input-120 { width: 120px; }
+.elp-invite-code { width: 110px; letter-spacing: 2px; }
+.elp-bar-zero { width: 0% !important; }

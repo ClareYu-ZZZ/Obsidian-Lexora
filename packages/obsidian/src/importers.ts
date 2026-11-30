@@ -44,7 +44,7 @@ export function headWordOf(nodeText: string): string | null {
 async function importFromCanvasFile(plugin: ElpPlugin, file: TFile): Promise<void> {
   const raw = await plugin.app.vault.cachedRead(file);
   let nodes: Array<{ type?: string; text?: string }> = [];
-  try { nodes = (JSON.parse(raw).nodes ?? []) as typeof nodes; }
+  try { nodes = ((JSON.parse(raw) as { nodes?: typeof nodes }).nodes ?? []); }
   catch { new Notice('Canvas 文件解析失败'); return; }
 
   const words = new Set<string>();

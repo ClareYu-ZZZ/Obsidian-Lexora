@@ -11,6 +11,10 @@
     "test": "npm run test -w @elp/core"
   },
   "devDependencies": {
+    "@eslint/js": "^10.0.1",
+    "eslint": "^10.16.0",
+    "eslint-plugin-obsidianmd": "^0.6.0",
+    "typescript-eslint": "^8.74.0",
     "vitepress": "^1.6.4"
   }
 }

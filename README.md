@@ -6,6 +6,20 @@ Lexora 是一个 Obsidian 英语学习插件：订阅（RSS / 播客 / YouTube /
 
 > Status: beta. Install via [BRAT](https://github.com/TfTHacker/obsidian42-brat) (see below). Not yet in the community plugin directory.
 
+## Disclosures
+
+Per Obsidian's developer policies, the following applies to this plugin:
+
+- **Network use.** The plugin connects to the internet only for the features you use:
+  - fetching the feeds you subscribe to (RSS/podcast feeds, Bilibili/YouTube metadata and subtitles) directly from your device with your own network identity;
+  - dictionary TTS audio for word pronunciations;
+  - an optional self-hosted or hosted **companion worker** (open source, in `services/worker/` of this repo) for speech-to-text of media without subtitles, audio clipping and TTS;
+  - a once-a-day version check against the GitHub Releases API (no identifiers sent; can be disabled in settings). The plugin never updates itself.
+  - No telemetry: the plugin sends no analytics or usage data.
+- **Payment.** The core plugin is free and fully usable offline. An optional **Pro subscription** unlocks higher generation quotas, worker transcription and advanced review modes. See [Pro & pricing](https://clareyu-zzz.github.io/Obsidian-Lexora/guide/pro.html).
+- **Accounts.** Pro requires an email-verified account (verification code only, no password). The account stores your subscription state and device list — never your notes, vault names or word books.
+- **Local files.** With your permission the plugin reads media files you point it at (for lesson generation) and writes lessons/word books as plain Markdown/JSON inside your vault.
+
 ## Install (BRAT beta channel)
 
 1. Install the **BRAT** community plugin in Obsidian.

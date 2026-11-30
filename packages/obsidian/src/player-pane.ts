@@ -182,6 +182,6 @@ export async function openPlayerPane(plugin: ElpPlugin): Promise<PlayerPaneView 
   // Obsidian 1.7 DeferredView：确保视图实例已加载
   const maybe = leaf as WorkspaceLeaf & { loadIfDeferred?: () => Promise<void> };
   if (!(leaf.view instanceof PlayerPaneView) && maybe.loadIfDeferred) await maybe.loadIfDeferred();
-  ws.revealLeaf(leaf);
+  void ws.revealLeaf(leaf);
   return leaf.view instanceof PlayerPaneView ? leaf.view : null;
 }

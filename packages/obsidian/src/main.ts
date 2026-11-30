@@ -2,7 +2,7 @@ import { LicenseManager } from './license';
 import { setupProgressRing } from './progress-ring';
 import { AccountManager } from './account';
 import { probeOverseas } from './yt-net';
-import { checkForUpdate, sendTelemetryPing } from './telemetry';
+import { checkForUpdate } from './updates';
 import { MarkdownView, Notice, Plugin, WorkspaceLeaf, addIcon } from 'obsidian';
 import type { EditorView } from '@codemirror/view';
 import {
@@ -61,7 +61,6 @@ export default class ElpPlugin extends Plugin {
     // 延迟到启动稳定后再做更新检查与匿名统计（都可在设置关闭，且各自节流）
     window.setTimeout(() => {
       void checkForUpdate(this);
-      void sendTelemetryPing(this);
     }, 5000);
     this.storage = new VaultStorage(this.app.vault);
     this.store = new BookStore(this.storage, booksFolder(this.settings));
@@ -90,7 +89,7 @@ export default class ElpPlugin extends Plugin {
     this.addRibbonIcon('lexora-mark', 'Lexora', () => void this.openHome('books'));
     this.addRibbonIcon('book-a', 'Lexora：生词列表', () => void this.activateSidebar());
 
-    this.addCommand({ id: 'open-home', name: '打开 Lexora', callback: () => void this.openHome() });
+    this.addCommand({ id: 'open-home', name: '打开主页', callback: () => void this.openHome() });
     this.addCommand({ id: 'open-feeds', name: '打开订阅中心', callback: () => void this.openHome('feeds') });
     this.addCommand({ id: 'open-books', name: '打开单词本', callback: () => void this.openHome('books') });
     this.addCommand({
@@ -160,11 +159,14 @@ export default class ElpPlugin extends Plugin {
 
     this.addSettingTab(new ElpSettingTab(this.app, this));
     this.applyBodyClasses();
+    this.registerEvent(this.app.workspace.on('window-open', (ww) => {
+      ww.doc.body.toggleClass('elp-style-background', this.settings.highlightStyle === 'background');
+    }));
   }
 
   onunload(): void {
     this.hover?.detach();
-    document.body.removeClass('elp-style-background');
+    activeDocument.body.removeClass('elp-style-background');
   }
 
   private async initData(): Promise<void> {
@@ -179,7 +181,7 @@ export default class ElpPlugin extends Plugin {
   }
 
   async loadSettings(): Promise<void> {
-    this.settings = { ...DEFAULT_SETTINGS, ...((await this.loadData()) ?? {}) };
+    this.settings = { ...DEFAULT_SETTINGS, ...(((await this.loadData()) as Partial<typeof DEFAULT_SETTINGS> | null) ?? {}) };
   }
 
   async saveSettings(): Promise<void> {
@@ -187,7 +189,8 @@ export default class ElpPlugin extends Plugin {
   }
 
   applyBodyClasses(): void {
-    document.body.toggleClass('elp-style-background', this.settings.highlightStyle === 'background');
+    const on = this.settings.highlightStyle === 'background';
+    activeDocument.body.toggleClass('elp-style-background', on);
   }
 
   /** Rebuild the highlight index and repaint every view. */
@@ -226,7 +229,7 @@ export default class ElpPlugin extends Plugin {
         rootEl.querySelectorAll<HTMLElement>(`span.elp-word[data-elp-lemma="${esc}"]`),
       );
       for (const sp of spans) {
-        if (!info) sp.replaceWith(document.createTextNode(sp.textContent ?? ''));
+        if (!info) sp.replaceWith(activeDocument.createTextNode(sp.textContent ?? ''));
         else sp.className = `elp-word elp-${info.status}`;
       }
       // 该词在此页还没高亮（如刚收录）：原地补一遍（幂等，已包的会跳过）
@@ -255,7 +258,7 @@ export default class ElpPlugin extends Plugin {
       active: true,
       state: { tab, bookId },
     });
-    this.app.workspace.revealLeaf(leaf);
+    void this.app.workspace.revealLeaf(leaf);
   }
 
   /** 兼容旧入口。 */
@@ -289,6 +292,6 @@ export default class ElpPlugin extends Plugin {
       leaf = this.app.workspace.getRightLeaf(false);
       await leaf?.setViewState({ type: SIDEBAR_VIEW_TYPE, active: true });
     }
-    if (leaf) this.app.workspace.revealLeaf(leaf);
+    if (leaf) void this.app.workspace.revealLeaf(leaf);
   }
 }

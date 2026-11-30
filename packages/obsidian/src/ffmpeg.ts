@@ -49,7 +49,7 @@ export function runFf(bin: string, args: string[]): Promise<void> {
   if (!req) return Promise.reject(new Error('ffmpeg 仅桌面端可用'));
   const { execFile } = req('child_process') as typeof import('child_process');
   return new Promise((resolve, reject) => {
-    execFile(bin, args, { maxBuffer: 1 << 24 }, (err) => (err ? reject(err) : resolve()));
+    execFile(bin, args, { maxBuffer: 1 << 24 }, (err) => (err ? reject(err instanceof Error ? err : new Error('ffmpeg 进程失败')) : resolve()));
   });
 }
 

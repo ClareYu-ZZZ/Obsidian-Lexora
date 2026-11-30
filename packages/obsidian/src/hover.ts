@@ -17,7 +17,7 @@ export class HoverManager {
   constructor(private plugin: ElpPlugin) {}
 
   attach(): void {
-    this.plugin.registerDomEvent(document, 'mouseover', (ev) => {
+    this.plugin.registerDomEvent(activeDocument, 'mouseover', (ev) => {
       const target = ev.target as HTMLElement | null;
       const wordEl = target?.closest?.('.elp-word') as HTMLElement | null;
       if (wordEl) {
@@ -31,11 +31,11 @@ export class HoverManager {
       }
       this.scheduleHide();
     });
-    this.plugin.registerDomEvent(document, 'mousedown', (ev) => {
+    this.plugin.registerDomEvent(activeDocument, 'mousedown', (ev) => {
       if (!(ev.target as HTMLElement | null)?.closest?.('.elp-popover')) this.hide();
     });
     // 触屏：mouseover 只在首次 tap 合成且不可靠，补 click 直达路径
-    this.plugin.registerDomEvent(document, 'click', (ev) => {
+    this.plugin.registerDomEvent(activeDocument, 'click', (ev) => {
       if (!Platform.isMobileApp) return;
       const wordEl = (ev.target as HTMLElement | null)?.closest?.('.elp-word') as HTMLElement | null;
       const lemma = wordEl?.getAttribute('data-elp-lemma');
@@ -81,7 +81,7 @@ export class HoverManager {
     if (!hit) return;
     const { card, book } = hit;
 
-    const el = document.createElement('div');
+    const el = createDiv();
     el.className = 'elp-popover';
 
     // ----- head: word · phonetics · speak -----
@@ -169,7 +169,7 @@ export class HoverManager {
       this.plugin.refreshWord(card.lemma);
     });
 
-    document.body.appendChild(el);
+    anchor.ownerDocument.body.appendChild(el);
     const rect = anchor.getBoundingClientRect();
     const box = el.getBoundingClientRect();
     let left = rect.left;

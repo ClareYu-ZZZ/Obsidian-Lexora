@@ -61,7 +61,7 @@ export class LexoraView extends ItemView {
   async setState(state: HomeState, result: unknown): Promise<void> {
     void result;
     const tab = (state?.tab as HomeTab) ?? this.tab;
-    const bookId = state?.bookId as string | undefined;
+    const bookId = state?.bookId;
     if (!this.hosts) this.buildSkeleton();
     if (bookId && tab === 'review') this.reviewPanel.setBook(bookId);
     this.switchTab(tab);
