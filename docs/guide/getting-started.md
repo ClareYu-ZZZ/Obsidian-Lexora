@@ -9,10 +9,6 @@ Lexora 已上架 Obsidian 社区插件市场：
 
 也可以在浏览器打开直达链接 <a href="obsidian://show-plugin?id=lexora">obsidian://show-plugin?id=lexora</a> 直接唤起安装页。以后每次发版，Obsidian 会自动提示更新。
 
-::: details 之前用 BRAT 装过测试版？
-在 BRAT 列表里移除 `ClareYu-ZZZ/Obsidian-Lexora`，然后从市场安装即可——两者装在同一目录（`.obsidian/plugins/lexora/`），设置、单词本、课程全部原样保留。想继续跟 beta 预发布版的用户可以保留 BRAT 条目。
-:::
-
 ## 第一篇教程
 
 1. 打开左侧 Lexora 图标 → **订阅** 页，从推荐源添加一个（如 BBC 6 Minute English），或粘贴任意 RSS / 播客 / YouTube 频道链接
