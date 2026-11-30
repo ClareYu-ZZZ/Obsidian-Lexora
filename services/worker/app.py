@@ -35,9 +35,9 @@ from fastapi import Depends, FastAPI, File, Form, HTTPException, Request, Upload
 from fastapi.responses import FileResponse, JSONResponse
 
 # 真实发布版本（与 services/worker/VERSION 同步；healthz/管理台展示用）
-WORKER_VERSION = "1.7.1"
+WORKER_VERSION = "2.0.0"
 # 线协议版本（插件能力协商用，协议不破坏兼容就不动）
-API_VERSION = "1.7"
+API_VERSION = "2.0"
 FAKE = os.environ.get("LEXORA_FAKE") == "1"
 WHISPER_MODEL = os.environ.get("LEXORA_WHISPER_MODEL", "small")
 PIPER_VOICE = os.environ.get("LEXORA_PIPER_VOICE", "en_US-ryan-high")
@@ -66,6 +66,20 @@ PRO_MONTHLY_JOBS = int(os.environ.get("LEXORA_PRO_MONTHLY_JOBS", "10"))
 TRIAL_TOTAL_JOBS = int(os.environ.get("LEXORA_TRIAL_TOTAL_JOBS", "3"))
 PRO_DEVICE_LIMIT = int(os.environ.get("LEXORA_PRO_DEVICE_LIMIT", "3"))
 LICENSED_DAILY_TTS = int(os.environ.get("LEXORA_LICENSED_DAILY_TTS", "300"))
+SIGNING_KEY_PATH = Path(os.environ.get("LEXORA_SIGNING_KEY", "/keys/private.pem"))
+# 定价（人民币）：签发页/订阅页默认值，可改价
+PRICING = {"monthly": {"months": 1, "price": 25, "label": "按月"},
+           "quarterly": {"months": 3, "price": 68, "label": "按季"},
+           "yearly": {"months": 12, "price": 198, "label": "按年"}}
+# 邮件（验证码 / 收据 / 兑换码）：标准 SMTP；未配置时验证码打印到日志
+SMTP_HOST = os.environ.get("LEXORA_SMTP_HOST", "")
+SMTP_PORT = int(os.environ.get("LEXORA_SMTP_PORT", "465") or 465)
+SMTP_USER = os.environ.get("LEXORA_SMTP_USER", "")
+SMTP_PASS = os.environ.get("LEXORA_SMTP_PASS", "")
+SMTP_FROM = os.environ.get("LEXORA_SMTP_FROM", "")
+SMTP_FROM_NAME = os.environ.get("LEXORA_SMTP_FROM_NAME", "Lexora")
+SITE_URL = os.environ.get("LEXORA_SITE_URL", "https://kb-blog.us/posts/lexora-english-in-obsidian/")
+TRIAL_DAYS = int(os.environ.get("LEXORA_TRIAL_DAYS", "3"))
 if ACCEPT_LICENSE_KEYS:
     print("[elp-worker] 托管模式：接受 Lexora Pro license key 鉴权", flush=True)
 _USE: dict = {}
@@ -136,6 +150,24 @@ def _verify_license_key(key: str) -> str | None:
     except Exception:  # noqa: BLE001 — 任何解析/验签失败都视为无效
         return None
 
+def _sign_license(email: str, exp_ms: int) -> str:
+    """用挂载的 Ed25519 私钥签发 LEXORA1 key（字节级对齐 tools/licgen/sign.mjs）。"""
+    if not SIGNING_KEY_PATH.exists():
+        raise RuntimeError("签发密钥未挂载")
+    iat = int(time.time() * 1000)
+    payload = json.dumps({"v": 1, "plan": "pro", "email": email, "iat": iat, "exp": int(exp_ms)},
+                         separators=(",", ":"), ensure_ascii=False).encode("utf-8")
+    from cryptography.hazmat.primitives.asymmetric.ed25519 import Ed25519PrivateKey
+    from cryptography.hazmat.primitives.serialization import load_pem_private_key
+    sk = load_pem_private_key(SIGNING_KEY_PATH.read_bytes(), password=None)
+    if not isinstance(sk, Ed25519PrivateKey):
+        raise RuntimeError("私钥不是 Ed25519")
+    sig = sk.sign(payload)
+    b64u = lambda b: base64.urlsafe_b64encode(b).rstrip(b"=").decode()  # noqa: E731
+    return f"LEXORA1.{b64u(payload)}.{b64u(sig)}"
+
+
+
 # 配对：启动后一段时间内，持 6 位配对码可换取 token（替代手抄 token）。
 # 窗口过后端点关闭；重启容器即获得新配对码。LEXORA_PAIRING_WINDOW=0 可禁用。
 PAIR_WINDOW = int(os.environ.get("LEXORA_PAIRING_WINDOW", "900"))
@@ -160,12 +192,26 @@ app = FastAPI(title="elp-worker", version=API_VERSION)
 def require_auth(request: Request) -> str:
     """鉴权并返回角色：admin（站长/本机）或访客自己的 token。"""
     host = request.client.host if request.client else ""
-    if host in ("127.0.0.1", "::1", "localhost"):
-        return "admin"
     header = request.headers.get("authorization", "")
+    # loopback 免鉴权仅在“没带凭证”时生效：带了 Bearer 一律按 Bearer 鉴权
+    # （否则同机反代/本机插件登录账号时会被误判为 admin）
+    if not header and host in ("127.0.0.1", "::1", "localhost"):
+        return "admin"
     if header == f"Bearer {TOKEN}":
         return "admin"
     bearer = header.removeprefix("Bearer ").strip()
+    if bearer.startswith("lxa_"):
+        acct = MEMBERS.resolve_token(bearer)
+        if not acct:
+            raise HTTPException(status_code=401, detail="登录已失效，请在插件中重新登录")
+        # 记录设备（不在此处拦截：看状态/兑换都应可用，设备上限只在动用算力时执行）
+        dev = request.headers.get("x-lexora-device", "").strip()[:64]
+        if dev:
+            with _mx_lock:
+                _mx_conn.execute("INSERT OR IGNORE INTO devices (identity, device, first_ts) VALUES (?,?,?)",
+                                 (f"acct:{acct['id']}", dev, time.time()))
+                _mx_conn.commit()
+        return f"acct:{acct['id']}"
     if ACCEPT_LICENSE_KEYS and bearer.startswith("LEXORA1."):
         email = _verify_license_key(bearer)
         if email:
@@ -232,6 +278,32 @@ _mx_conn.execute("CREATE TABLE IF NOT EXISTS usage (identity TEXT, period TEXT, 
 _mx_conn.execute("CREATE TABLE IF NOT EXISTS devices (identity TEXT, device TEXT, first_ts REAL, PRIMARY KEY (identity, device))")
 _mx_conn.commit()
 _mx_lock = threading.Lock()
+
+# ---------------------------------------------------------------- 会员体系（members.py）
+from members import Mailer, Members  # noqa: E402
+
+MAILER = Mailer(SMTP_HOST, SMTP_PORT, SMTP_USER, SMTP_PASS, SMTP_FROM, SMTP_FROM_NAME)
+MEMBERS = Members(
+    _mx_conn, _mx_lock, mailer=MAILER, verify_license_key=_verify_license_key,
+    sign_license=(_sign_license if SIGNING_KEY_PATH.exists() else None),
+    pricing=PRICING, pay_dir=_cache_dir / "pay", trial_days=TRIAL_DAYS, site_url=SITE_URL,
+)
+
+
+def _acct_id(caller: str) -> int | None:
+    return int(caller.split(":", 1)[1]) if caller.startswith("acct:") else None
+
+
+def _device_allowed(identity: str, device: str, limit: int) -> None:
+    """账号设备上限：按首次出现顺序，前 limit 台可用；之后的设备拒绝用 worker 算力。"""
+    if not device:
+        return
+    with _mx_lock:
+        rows = [r[0] for r in _mx_conn.execute(
+            "SELECT device FROM devices WHERE identity=? ORDER BY first_ts", (identity,)).fetchall()]
+    if device in rows[:limit]:
+        return
+    raise HTTPException(status_code=403, detail=f"该账号已在 {limit} 台设备使用 Pro。请在「订阅」页解绑旧设备后重试。")
 STARTED_AT = time.time()
 ISSUED_FILE = Path(os.environ.get("LEXORA_ISSUED_FILE", "/data/issued.jsonl"))
 
@@ -602,12 +674,27 @@ def capabilities(caller: str = Depends(require_auth)) -> JSONResponse:
 
 @app.post("/v1/jobs")
 async def create_job(
+    request: Request,
     type: str = Form(...),
     file: UploadFile = File(...),
     options: str = Form("{}"),
     caller: str = Depends(require_auth),
 ) -> JSONResponse:
-    if caller.startswith("trial:"):
+    if (aid := _acct_id(caller)) is not None:
+        mode = MEMBERS.quota_mode(aid)
+        if mode == "free":
+            raise HTTPException(status_code=403, detail="worker 转写需要 Lexora Pro。在「订阅」页兑换或购买后即可使用。")
+        _device_allowed(caller, request.headers.get("x-lexora-device", "").strip()[:64],
+                        PRO_DEVICE_LIMIT if mode == "pro" else 1)
+        if mode == "trial":
+            if type != "transcribe":
+                raise HTTPException(status_code=403, detail="试用期仅支持转写任务")
+            _quota_take(caller, "transcribe", TRIAL_TOTAL_JOBS, "life",
+                        "试用期的 {limit} 次 worker 转录已用完。订阅 Lexora Pro 可获每月 10 次原声转写。")
+        else:
+            _quota_take(caller, "transcribe", PRO_MONTHLY_JOBS, "month",
+                        "本月 worker 转录配额已用完（{limit} 次/月，每月 1 日重置）。")
+    elif caller.startswith("trial:"):
         if type != "transcribe":
             raise HTTPException(status_code=403, detail="试用期仅支持转写任务")
         _quota_take(caller, "transcribe", TRIAL_TOTAL_JOBS, "life",
@@ -685,6 +772,8 @@ class YtAudioRequest(BaseModel):
 
 @app.post("/v1/ytaudio")
 def ytaudio(req: YtAudioRequest, caller: str = Depends(require_auth)) -> JSONResponse:
+    if (aid := _acct_id(caller)) is not None and MEMBERS.quota_mode(aid) != "pro":
+        raise HTTPException(status_code=403, detail="该能力需要 Lexora Pro（试用期不含）")
     if caller.startswith("trial:"):
         raise HTTPException(status_code=403, detail="试用期不含 YouTube 音轨下载")
     """异步任务：下载 YouTube 音轨为 mp3（结果走 /v1/jobs/{id}/result）。"""
@@ -712,6 +801,8 @@ class SubtitleRequest(BaseModel):
 
 @app.post("/v1/subtitle")
 def subtitle(req: SubtitleRequest, caller: str = Depends(require_auth)) -> JSONResponse:
+    if (aid := _acct_id(caller)) is not None and MEMBERS.quota_mode(aid) != "pro":
+        raise HTTPException(status_code=403, detail="该能力需要 Lexora Pro（试用期不含）")
     if caller.startswith("trial:"):
         raise HTTPException(status_code=403, detail="试用期不含 worker 字幕抓取")
     """只拉 YouTube 字幕（不下载音视频）：人工字幕优先，ASR 自动字幕兜底。"""
@@ -809,6 +900,8 @@ def _pad_wav(data: bytes, lead: float = 0.12, tail: float = 0.18) -> bytes:
 def tts(req: TtsRequest, caller: str = Depends(require_auth)) -> Response:
     if caller.startswith("trial:"):
         raise HTTPException(status_code=403, detail="试用期不含 worker TTS")
+    if (aid := _acct_id(caller)) is not None and MEMBERS.quota_mode(aid) != "pro":
+        raise HTTPException(status_code=403, detail="worker TTS 需要 Lexora Pro（试用期不含）")
     if caller != "admin":
         _quota_take(caller, "TTS", LICENSED_DAILY_TTS, "month", "本月 TTS 配额已用完（{limit} 次/月）")
     _t0 = time.time()
@@ -923,13 +1016,6 @@ def _pct(sorted_ms: list, q: float) -> int:
     return sorted_ms[min(len(sorted_ms) - 1, int(q * len(sorted_ms)))]
 
 
-SIGNING_KEY_PATH = Path(os.environ.get("LEXORA_SIGNING_KEY", "/keys/private.pem"))
-# 定价（人民币）：签发页默认值，可改价
-PRICING = {"monthly": {"months": 1, "price": 25, "label": "按月"},
-           "quarterly": {"months": 3, "price": 68, "label": "按季"},
-           "yearly": {"months": 12, "price": 198, "label": "按年"}}
-
-
 @app.post("/admin/api/issue", dependencies=[Depends(require_admin)])
 def issue_license(body: dict) -> JSONResponse:
     """管理台签发 Pro license key。需要把 Ed25519 私钥挂载到 LEXORA_SIGNING_KEY。"""
@@ -953,17 +1039,10 @@ def issue_license(body: dict) -> JSONResponse:
                             day=min(now_dt.day, 28))
     iat = int(time.time() * 1000)
     exp = int(exp_dt.timestamp() * 1000)
-    # 字节级对齐 tools/licgen/sign.mjs：键序 v,plan,email,iat,exp + 紧凑分隔符
-    payload = json.dumps({"v": 1, "plan": "pro", "email": email, "iat": iat, "exp": exp},
-                         separators=(",", ":"), ensure_ascii=False).encode("utf-8")
-    from cryptography.hazmat.primitives.asymmetric.ed25519 import Ed25519PrivateKey
-    from cryptography.hazmat.primitives.serialization import load_pem_private_key
-    sk = load_pem_private_key(SIGNING_KEY_PATH.read_bytes(), password=None)
-    if not isinstance(sk, Ed25519PrivateKey):
-        raise HTTPException(status_code=500, detail="私钥不是 Ed25519")
-    sig = sk.sign(payload)
-    b64u = lambda b: base64.urlsafe_b64encode(b).rstrip(b"=").decode()  # noqa: E731
-    key = f"LEXORA1.{b64u(payload)}.{b64u(sig)}"
+    try:
+        key = _sign_license(email, exp)
+    except Exception as e:  # noqa: BLE001
+        raise HTTPException(status_code=500, detail=str(e))
     try:
         ISSUED_FILE.parent.mkdir(parents=True, exist_ok=True)
         with ISSUED_FILE.open("a", encoding="utf-8") as f:
@@ -1023,6 +1102,8 @@ def admin_stats() -> JSONResponse:
         "apiVersion": API_VERSION,
         "whisper": {"model": WHISPER_MODEL, "threads": WHISPER_THREADS},
         "signing": SIGNING_KEY_PATH.exists(),
+        "members": MEMBERS.overview(),
+        "siteUrl": SITE_URL,
         "pricing": PRICING,
         "quota": {"proMonthlyJobs": PRO_MONTHLY_JOBS, "trialTotalJobs": TRIAL_TOTAL_JOBS, "proDevices": PRO_DEVICE_LIMIT},
         "system": {"now": sys_now, "history": list(_SYS_SAMPLES)},
@@ -1226,3 +1307,240 @@ async def library_upload(cid: str, files: list[UploadFile] = File(...)) -> JSONR
         col["files"].sort(key=lambda f: f["name"])
         _save_json(LIB_META, meta)
     return JSONResponse({"ok": True, "added": added})
+
+
+# ================================================================ 会员：账号 / 权益 / 兑换 / 订单
+def _me_from_caller(caller: str) -> int:
+    aid = _acct_id(caller)
+    if aid is None:
+        raise HTTPException(status_code=401, detail="请先在插件中登录账号")
+    return aid
+
+
+@app.post("/v1/auth/request-code")
+def auth_request_code(request: Request, body: dict) -> JSONResponse:
+    ip = request.headers.get("x-forwarded-for", request.client.host if request.client else "").split(",")[0].strip()
+    try:
+        MEMBERS.request_code(str(body.get("email", "")), ip)
+    except HTTPException:
+        raise
+    except Exception as e:  # noqa: BLE001 — SMTP 故障
+        raise HTTPException(status_code=502, detail=f"验证码邮件发送失败：{e}")
+    return JSONResponse({"ok": True, "mail": MAILER.configured})
+
+
+@app.post("/v1/auth/verify")
+def auth_verify(request: Request, body: dict) -> JSONResponse:
+    dev = request.headers.get("x-lexora-device", "").strip()[:64]
+    out = MEMBERS.verify_code(str(body.get("email", "")), str(body.get("code", "")), dev, str(body.get("inviteCode", "")))
+    if dev:
+        with _mx_lock:
+            _mx_conn.execute("INSERT OR IGNORE INTO devices (identity, device, first_ts) VALUES (?,?,?)",
+                             (f"acct:{out['me']['id']}", dev, time.time()))
+            _mx_conn.commit()
+        out["me"] = MEMBERS.me(out["me"]["id"])
+    return JSONResponse(out)
+
+
+@app.post("/v1/auth/logout")
+def auth_logout(request: Request, caller: str = Depends(require_auth)) -> JSONResponse:
+    _me_from_caller(caller)
+    MEMBERS.logout(request.headers.get("authorization", "").removeprefix("Bearer ").strip())
+    return JSONResponse({"ok": True})
+
+
+@app.get("/v1/me")
+def me(caller: str = Depends(require_auth)) -> JSONResponse:
+    aid = _me_from_caller(caller)
+    data = MEMBERS.me(aid)
+    # 配额用量
+    month = time.strftime("%Y-%m", time.gmtime())
+    with _mx_lock:
+        used_m = _mx_conn.execute("SELECT n FROM usage WHERE identity=? AND period=? AND kind='transcribe'", (caller, month)).fetchone()
+        used_l = _mx_conn.execute("SELECT n FROM usage WHERE identity=? AND period='life' AND kind='transcribe'", (caller,)).fetchone()
+    mode = MEMBERS.quota_mode(aid)
+    data["quota"] = {
+        "mode": mode,
+        "transcribeUsed": (used_l[0] if used_l else 0) if mode == "trial" else (used_m[0] if used_m else 0),
+        "transcribeLimit": TRIAL_TOTAL_JOBS if mode == "trial" else (PRO_MONTHLY_JOBS if mode == "pro" else 0),
+        "deviceLimit": PRO_DEVICE_LIMIT if mode == "pro" else 1,
+    }
+    data["siteUrl"] = SITE_URL
+    return JSONResponse(data)
+
+
+@app.delete("/v1/me/devices/{device}")
+def me_unbind_device(device: str, caller: str = Depends(require_auth)) -> JSONResponse:
+    aid = _me_from_caller(caller)
+    MEMBERS.unbind_device(aid, device)
+    return JSONResponse({"ok": True})
+
+
+@app.post("/v1/redeem")
+def redeem(body: dict, caller: str = Depends(require_auth)) -> JSONResponse:
+    aid = _me_from_caller(caller)
+    return JSONResponse(MEMBERS.redeem(aid, str(body.get("code", ""))))
+
+
+@app.get("/v1/pay/config")
+def pay_config() -> JSONResponse:
+    return JSONResponse(MEMBERS.pay_config())
+
+
+@app.get("/v1/pay/qr/{method}")
+def pay_qr(method: str):
+    if method not in ("wechat", "alipay"):
+        raise HTTPException(status_code=404)
+    f = MEMBERS.pay_dir / f"{method}.png"
+    if not f.exists():
+        raise HTTPException(status_code=404, detail="收款码未上传")
+    return FileResponse(f, media_type="image/png")
+
+
+@app.post("/v1/orders")
+def order_create(body: dict, caller: str = Depends(require_auth)) -> JSONResponse:
+    aid = _me_from_caller(caller)
+    o = MEMBERS.create_order(aid, str(body.get("plan", "monthly")), int(body.get("qty", 1) or 1))
+    return JSONResponse(o)
+
+
+@app.get("/v1/orders/{oid}")
+def order_get(oid: str, caller: str = Depends(require_auth)) -> JSONResponse:
+    aid = _me_from_caller(caller)
+    o = MEMBERS.order(oid)
+    if o["account_id"] != aid:
+        raise HTTPException(status_code=403, detail="不是你的订单")
+    return JSONResponse(o)
+
+
+@app.post("/v1/orders/{oid}/claim")
+def order_claim(oid: str, caller: str = Depends(require_auth)) -> JSONResponse:
+    return JSONResponse(MEMBERS.claim_order(_me_from_caller(caller), oid))
+
+
+@app.post("/v1/orders/{oid}/cancel")
+def order_cancel(oid: str, caller: str = Depends(require_auth)) -> JSONResponse:
+    return JSONResponse(MEMBERS.cancel_order(oid, by_account=_me_from_caller(caller)))
+
+
+# ---------------- 管理台：会员 / 订单 / 兑换码 / 支付配置 / 邮件
+@app.get("/admin/api/accounts", dependencies=[Depends(require_admin)])
+def admin_accounts(q: str = "") -> JSONResponse:
+    return JSONResponse({"accounts": MEMBERS.admin_accounts(q)})
+
+
+@app.get("/admin/api/accounts/{aid}", dependencies=[Depends(require_admin)])
+def admin_account(aid: int) -> JSONResponse:
+    return JSONResponse(MEMBERS.admin_account(aid))
+
+
+@app.post("/admin/api/accounts/{aid}/grant", dependencies=[Depends(require_admin)])
+def admin_grant(aid: int, body: dict) -> JSONResponse:
+    ent = MEMBERS.grant(aid, "admin", months=int(body.get("months", 0) or 0), days=int(body.get("days", 0) or 0),
+                        forever=bool(body.get("forever")), ref=str(body.get("note", ""))[:120])
+    return JSONResponse({"ok": True, "entitlement": ent})
+
+
+@app.post("/admin/api/accounts/{aid}/revoke", dependencies=[Depends(require_admin)])
+def admin_revoke(aid: int, body: dict) -> JSONResponse:
+    MEMBERS.revoke(int(body["entitlementId"]))
+    return JSONResponse({"ok": True})
+
+
+@app.delete("/admin/api/accounts/{aid}/devices/{device}", dependencies=[Depends(require_admin)])
+def admin_unbind(aid: int, device: str) -> JSONResponse:
+    MEMBERS.unbind_device(aid, device)
+    return JSONResponse({"ok": True})
+
+
+@app.get("/admin/api/redeem", dependencies=[Depends(require_admin)])
+def admin_codes() -> JSONResponse:
+    return JSONResponse({"codes": MEMBERS.admin_codes()})
+
+
+@app.post("/admin/api/redeem", dependencies=[Depends(require_admin)])
+def admin_codes_create(body: dict) -> JSONResponse:
+    codes = MEMBERS.create_codes(
+        count=int(body.get("count", 1) or 1), grant_kind=str(body.get("grantKind", "days")),
+        grant_value=int(body.get("grantValue", 0) or 0),
+        valid_from_ms=int(body["validFrom"]) if body.get("validFrom") else None,
+        valid_until_ms=int(body["validUntil"]) if body.get("validUntil") else None,
+        max_uses=int(body["maxUses"]) if body.get("maxUses") not in (None, "", 0, "0") else None,
+        campaign=str(body.get("campaign", "")), note=str(body.get("note", "")),
+    )
+    sent = False
+    to = str(body.get("emailTo", "")).strip()
+    if to and codes:
+        from members import _grant_label
+        try:
+            MEMBERS.email_code(to, codes[0], _grant_label(str(body.get("grantKind", "days")), int(body.get("grantValue", 0) or 0)))
+            sent = True
+        except Exception as e:  # noqa: BLE001
+            raise HTTPException(status_code=502, detail=f"兑换码已生成，但邮件发送失败：{e}")
+    return JSONResponse({"codes": codes, "emailed": sent})
+
+
+@app.post("/admin/api/redeem/{code}/enabled", dependencies=[Depends(require_admin)])
+def admin_code_enabled(code: str, body: dict) -> JSONResponse:
+    MEMBERS.set_code_enabled(code, bool(body.get("enabled", True)))
+    return JSONResponse({"ok": True})
+
+
+@app.get("/admin/api/redeem/{code}/uses", dependencies=[Depends(require_admin)])
+def admin_code_uses(code: str) -> JSONResponse:
+    return JSONResponse({"uses": MEMBERS.code_uses(code)})
+
+
+@app.get("/admin/api/orders", dependencies=[Depends(require_admin)])
+def admin_orders(status: str = "") -> JSONResponse:
+    return JSONResponse({"orders": MEMBERS.admin_orders(status)})
+
+
+@app.post("/admin/api/orders/{oid}/confirm", dependencies=[Depends(require_admin)])
+def admin_order_confirm(oid: str, body: dict = None) -> JSONResponse:  # type: ignore[assignment]
+    return JSONResponse(MEMBERS.confirm_order(oid, str((body or {}).get("note", ""))))
+
+
+@app.post("/admin/api/orders/{oid}/cancel", dependencies=[Depends(require_admin)])
+def admin_order_cancel(oid: str) -> JSONResponse:
+    return JSONResponse(MEMBERS.cancel_order(oid))
+
+
+@app.post("/admin/api/orders/reconcile", dependencies=[Depends(require_admin)])
+def admin_reconcile(body: dict) -> JSONResponse:
+    return JSONResponse({"matches": MEMBERS.reconcile(str(body.get("text", "")))})
+
+
+@app.get("/admin/api/pay/config", dependencies=[Depends(require_admin)])
+def admin_pay_get() -> JSONResponse:
+    return JSONResponse(MEMBERS.pay_config())
+
+
+@app.put("/admin/api/pay/config", dependencies=[Depends(require_admin)])
+def admin_pay_put(body: dict) -> JSONResponse:
+    return JSONResponse(MEMBERS.save_pay_config(str(body.get("payee", "")), str(body.get("note", ""))))
+
+
+@app.post("/admin/api/pay/qr/{method}", dependencies=[Depends(require_admin)])
+async def admin_pay_qr(method: str, file: UploadFile = File(...)) -> JSONResponse:
+    if method not in ("wechat", "alipay"):
+        raise HTTPException(status_code=400, detail="method 须为 wechat/alipay")
+    data = await file.read()
+    if len(data) > 2 * 1024 * 1024 or not data.startswith(b"\x89PNG"):
+        raise HTTPException(status_code=400, detail="请上传 2MB 以内的 PNG")
+    (MEMBERS.pay_dir / f"{method}.png").write_bytes(data)
+    return JSONResponse(MEMBERS.pay_config())
+
+
+@app.post("/admin/api/mail/test", dependencies=[Depends(require_admin)])
+def admin_mail_test(body: dict) -> JSONResponse:
+    to = str(body.get("to", "")).strip()
+    if "@" not in to:
+        raise HTTPException(status_code=400, detail="收件邮箱格式不对")
+    if not MAILER.configured:
+        raise HTTPException(status_code=409, detail="SMTP 未配置：compose 里设置 LEXORA_SMTP_HOST/USER/PASS/FROM")
+    try:
+        MAILER.send(to, "Lexora 邮件通道测试", "这是一封来自 Lexora worker 的测试邮件。收到即表示 SMTP 配置正确。")
+    except Exception as e:  # noqa: BLE001
+        raise HTTPException(status_code=502, detail=f"发送失败：{e}")
+    return JSONResponse({"ok": True})
