@@ -169,7 +169,7 @@ export async function renderLibrarySection(
                 au.removeEventListener('timeupdate', onT);
                 listenBtn.setText('▶ 试听');
                 barWrap.addClass('is-hidden');
-                bar.addClass('elp-bar-zero');
+                bar.style.removeProperty('width'); bar.addClass('elp-bar-zero');
               };
             };
           }

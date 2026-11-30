@@ -3,17 +3,15 @@
 /* ---- in-note highlight ---- */
 .elp-word {
   cursor: pointer;
-  text-decoration: underline;
-  text-decoration-style: dotted;
-  text-decoration-color: var(--elp-bc, var(--color-accent));
+  text-decoration: underline dotted var(--elp-bc, var(--color-accent));
   text-underline-offset: 3px;
   border-radius: 2px;
 }
 .elp-word.elp-learning {
-  text-decoration-style: solid;
+  text-decoration: underline solid var(--elp-bc, var(--color-accent));
 }
 .elp-word.elp-mastered {
-  text-decoration-color: var(--text-faint);
+  text-decoration: underline dotted var(--text-faint);
   opacity: 0.75;
 }
 body.elp-style-background .elp-word {
@@ -223,7 +221,7 @@ body.elp-style-background .elp-word.elp-mastered {
 }
 .elp-popover-title { flex: 1; min-width: 0; }
 .elp-popover-word {
-  font-family: var(--font-serif, ui-serif, Georgia, serif);
+  font-family: var(--font-serif, Georgia, 'Times New Roman', serif);
   font-size: 1.5em;
   font-weight: 700;
   line-height: 1.15;
@@ -475,8 +473,7 @@ body.elp-style-background .elp-word.elp-mastered {
   display: grid;
   grid-template-columns: auto 1fr;
   align-items: center;
-  column-gap: 10px;
-  row-gap: 8px;
+  gap: 8px 10px;
 }
 .elp-review-info {
   display: flex;
@@ -508,7 +505,7 @@ body.elp-style-background .elp-word.elp-mastered {
   padding: 24px 0;
 }
 .elp-review-word {
-  font-family: var(--font-serif, ui-serif, Georgia, serif);
+  font-family: var(--font-serif, Georgia, 'Times New Roman', serif);
   font-size: 3.2em;
   font-weight: 700;
   line-height: 1.1;
@@ -1531,7 +1528,6 @@ body.elp-style-background .elp-word {
   padding: 8px 12px;
   border-radius: 8px;
   background: var(--background-secondary);
-  scrollbar-width: thin;
 }
 .elp-ts-scrollbox .elp-ts-sent.is-past { opacity: 0.38; }
 .elp-ts-scrollbox .elp-ts-sent.is-past:hover { opacity: 0.85; }
@@ -1837,12 +1833,12 @@ body.elp-style-background .elp-word {
 
 /* ---- 面板整体：12px 纵向节奏 ---- */
 .elp-pane-inner { display: flex; flex-direction: column; gap: 12px; }
-.elp-pane-inner > * { margin: 0 !important; }
+.elp-pane-inner.elp-pane-inner > * { margin: 0; }
 
 /* ---- 标题行：左对齐小字号（覆盖主题的居中/大标题） ---- */
 .elp-pane-header { padding: 0; text-align: left; }
-.elp-pane-header-title {
-  font-size: 13px !important; font-weight: 700; text-align: left;
+.elp-pane-header .elp-pane-header-title.elp-pane-header-title {
+  font-size: 13px; font-weight: 700; text-align: left;
   color: var(--text-normal); line-height: 1.4;
 }
 
@@ -1880,8 +1876,9 @@ body.elp-style-background .elp-word {
 
 /* ---- 走带：扁平方按钮（干掉主题的凸起和阴影） ---- */
 .elp-pane-inner .elp-pane-transport { gap: 8px; }
+.elp-pane-inner .elp-pane-transport button.elp-flat,
 .elp-pane-inner .elp-pane-transport button {
-  box-shadow: none !important;
+  box-shadow: none;
   background: transparent;
   border: 1px solid var(--background-modifier-border);
 }
@@ -1914,11 +1911,11 @@ body.elp-style-background .elp-word {
   border: 1px solid var(--background-modifier-border);
   border-radius: 10px;
 }
-.elp-rec-row button, .elp-checkin button { box-shadow: none !important; }
+.elp-rec-row.elp-rec-row button, .elp-checkin.elp-checkin button { box-shadow: none; }
 
 /* ---- 弹窗与主页按钮压平 ---- */
-.elp-addsrc button, .elp-feeds button, .elp-notes button {
-  box-shadow: none !important;
+.elp-addsrc.elp-addsrc button, .elp-feeds.elp-feeds button, .elp-notes.elp-notes button {
+  box-shadow: none;
 }
 .elp-addsrc .mod-cta, .elp-feeds .mod-cta {
   background: var(--interactive-accent); color: var(--text-on-accent);
@@ -1927,7 +1924,7 @@ body.elp-style-background .elp-word {
 
 
 /* ---- 0.30.2 修根因：面板子项全宽拉伸 ---- */
-.elp-pane-inner { align-items: stretch !important; }
+.elp-pane-inner.elp-pane-inner { align-items: stretch; }
 .elp-pane-inner > * { width: auto; }
 .elp-pane-inner .elp-pane-head { display: none; } /* 打开笔记按钮已并入标题行 */
 .elp-pane-header { width: 100%; }
@@ -1952,7 +1949,7 @@ body.elp-style-background .elp-word {
 .elp-feeds-bar .elp-books-tab {
   padding: 6px 13px; border-radius: 999px; font-size: 12px;
   background: transparent; border: none; color: var(--text-muted);
-  box-shadow: none !important;
+  box-shadow: none;
 }
 .elp-feeds-bar .elp-books-tab:hover { background: var(--background-modifier-hover); }
 .elp-feeds-bar .elp-books-tab.is-active {
@@ -1963,7 +1960,7 @@ body.elp-style-background .elp-word {
 .elp-feeds-bar .elp-books-add, .elp-feeds-bar .elp-icon-btn {
   width: 30px; height: 30px; border-radius: 8px; padding: 0;
   background: transparent; border: 1px solid var(--background-modifier-border);
-  box-shadow: none !important; color: var(--text-muted);
+  box-shadow: none; color: var(--text-muted);
   display: inline-flex; align-items: center; justify-content: center;
 }
 
@@ -1991,7 +1988,7 @@ body.elp-style-background .elp-word {
 .elp-feeds .elp-card-actions .elp-row-del {
   width: 34px; border-radius: 8px; padding: 0; flex-shrink: 0;
   background: transparent; border: 1px solid var(--background-modifier-border);
-  box-shadow: none !important; color: var(--text-muted); cursor: pointer;
+  box-shadow: none; color: var(--text-muted); cursor: pointer;
   display: inline-flex; align-items: center; justify-content: center;
 }
 .elp-feeds .elp-card-actions .elp-card-ext svg,
@@ -2023,7 +2020,7 @@ body.elp-style-background .elp-word {
 .elp-sub-ghost {
   font-size: 11px; padding: 5px 10px; border-radius: 8px; cursor: pointer;
   background: transparent; border: 1px solid var(--background-modifier-border);
-  color: var(--text-muted); box-shadow: none !important; display: inline-flex; align-items: center; gap: 4px;
+  color: var(--text-muted); box-shadow: none; display: inline-flex; align-items: center; gap: 4px;
 }
 .elp-sub-ghost svg { width: 13px; height: 13px; }
 .elp-sub-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px 24px; margin-top: 12px; }
@@ -2044,7 +2041,7 @@ body.elp-style-background .elp-word {
 .elp-pay-yuan { font-size: 30px; font-weight: 800; color: var(--interactive-accent); font-variant-numeric: tabular-nums; }
 .elp-pay-warn { font-size: 12px; padding: 8px 10px; border-radius: 8px; background: var(--background-secondary); border-left: 3px solid var(--color-orange, #e0a040); margin-bottom: 10px; }
 .elp-pay-tabs { display: flex; gap: 6px; margin-bottom: 8px; }
-.elp-pay-tab { font-size: 12px; padding: 6px 14px; border-radius: 999px; cursor: pointer; background: transparent; border: 1px solid var(--background-modifier-border); color: var(--text-muted); box-shadow: none !important; }
+.elp-pay-tab { font-size: 12px; padding: 6px 14px; border-radius: 999px; cursor: pointer; background: transparent; border: 1px solid var(--background-modifier-border); color: var(--text-muted); box-shadow: none; }
 .elp-pay-tab.is-active { color: var(--interactive-accent); border-color: var(--interactive-accent); background: var(--background-secondary); }
 .elp-pay-qr { display: block; width: 240px; height: 240px; object-fit: contain; margin: 6px auto 10px; background: #fff; border-radius: 10px; padding: 8px; }
 .elp-pay-actions { display: flex; gap: 8px; justify-content: flex-end; align-items: center; margin-top: 12px; flex-wrap: wrap; }
@@ -2056,4 +2053,4 @@ body.elp-style-background .elp-word {
 .elp-input-220 { width: 220px; }
 .elp-input-120 { width: 120px; }
 .elp-invite-code { width: 110px; letter-spacing: 2px; }
-.elp-bar-zero { width: 0% !important; }
+.elp-bar-zero { width: 0%; }

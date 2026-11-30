@@ -1,6 +1,6 @@
 import { Notice, TFile, normalizePath, requestUrl } from 'obsidian';
 import { Readability } from '@mozilla/readability';
-import JSZip from 'jszip';
+import { unzipSync } from 'fflate';
 import { cutWorksheet } from './article-clean';
 import { findFfmpeg, runFf } from './ffmpeg';
 import {
@@ -111,12 +111,12 @@ async function makeClips(plugin: ElpPlugin, data: LessonData): Promise<void> {
     const zipBytes = await plugin.worker.clipJob(mediaFile, segs, (status, progress) => {
       notice.setMessage(status === 'running' ? `切片 ${(progress * 100).toFixed(0)}%…` : '切片排队中…');
     });
-    const zip = await JSZip.loadAsync(zipBytes);
+    const entries = unzipSync(new Uint8Array(zipBytes));
     const folder = clipFolder;
     await plugin.storage.mkdir(`${folder}/clips`);
-    for (const [name, entry] of Object.entries(zip.files)) {
-      if (entry.dir) continue;
-      const buf = await entry.async('arraybuffer');
+    for (const [name, bytes] of Object.entries(entries)) {
+      if (name.endsWith('/') || !bytes.length) continue;
+      const buf = bytes.buffer.slice(bytes.byteOffset, bytes.byteOffset + bytes.byteLength);
       await plugin.storage.writeBinary(`${folder}/clips/${name}`, buf);
     }
     data.clips = { hard: hardMap, para: paraMap };

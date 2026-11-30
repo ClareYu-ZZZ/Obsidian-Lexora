@@ -264,7 +264,7 @@ function buildClipPill(plugin: ElpPlugin, notePath: string, rel: string): HTMLEl
     audio.addEventListener('play', () => { wrap.addClass('is-playing'); setIcon(icon, 'pause'); });
     audio.addEventListener('pause', () => { wrap.removeClass('is-playing'); setIcon(icon, 'play'); });
     audio.addEventListener('ended', () => {
-      fill.addClass('elp-bar-zero');
+      fill.style.removeProperty('width'); fill.addClass('elp-bar-zero');
       if (audio!.duration) time.setText(fmtTime(audio!.duration));
     });
     audio.addEventListener('error', () => new Notice(`切片不存在：${rel}`));
