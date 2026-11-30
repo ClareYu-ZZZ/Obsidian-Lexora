@@ -135,6 +135,7 @@ progress{width:180px;height:8px;accent-color:#2E9E68}
     <button data-s="jobs">任务监控</button>
     <button data-s="members">会员用户</button>
     <button data-s="orders">订单</button>
+    <button data-s="invites">邀请</button>
     <button data-s="redeem">兑换码</button>
     <button data-s="pay">收款与邮件</button>
     <button data-s="feeds">推荐源</button>
@@ -223,6 +224,15 @@ progress{width:180px;height:8px;accent-color:#2E9E68}
     </div>
   </section>
 
+  <section class="sect" id="s-invites">
+    <div class="panel"><div class="ph"><h2>邀请榜</h2><span class="muted" id="iv-hint"></span></div>
+      <table><thead><tr><th>邀请人</th><th>邀请码</th><th>邀请注册</th><th>注册奖励（+7 天/次）</th><th>首付奖励（+1 月/人）</th></tr></thead><tbody id="iv-rows"></tbody></table>
+    </div>
+    <div class="panel"><div class="ph"><h2>最近被邀请注册</h2></div>
+      <table><thead><tr><th>新用户</th><th>注册时间</th><th>邀请人</th><th>注册奖励</th><th>首付奖励</th></tr></thead><tbody id="iv-recent"></tbody></table>
+    </div>
+  </section>
+
   <section class="sect" id="s-redeem">
     <div class="panel"><div class="ph"><h2>生成兑换码</h2><span class="muted">同一账号每码只能用一次；多人可用通过「最大次数」控制；时长从各自兑换那刻起算</span></div>
       <div class="addrow" style="border:none;border-radius:0 0 12px 12px">
@@ -305,7 +315,7 @@ const esc=(s)=>String(s??'').replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'
 const fmt=(ts)=>new Date(ts*1000).toLocaleString('zh-CN',{hour12:false,month:'2-digit',day:'2-digit',hour:'2-digit',minute:'2-digit'});
 const dur=(ms)=>ms>=60000?(ms/60000).toFixed(1)+' 分':ms>=1000?(ms/1000).toFixed(1)+' 秒':ms+' ms';
 const mb=(b)=>b>=1024**3?(b/1024**3).toFixed(1)+' GB':(b/1048576).toFixed(0)+' MB';
-const TITLES={overview:'概览',jobs:'任务监控',members:'会员用户',orders:'订单',redeem:'兑换码',pay:'收款与邮件',feeds:'推荐源配置',library:'公版内容库'};
+const TITLES={overview:'概览',jobs:'任务监控',members:'会员用户',orders:'订单',invites:'邀请',redeem:'兑换码',pay:'收款与邮件',feeds:'推荐源配置',library:'公版内容库'};
 let PRICING={};
 function renderIssue(d){
   PRICING=d.pricing||{};
@@ -487,6 +497,14 @@ async function reconcile(){
   $('rc-rows').innerHTML=d.matches.map(o=>`<tr><td><b>${o.id}</b></td><td>${esc(o.email)}</td><td>¥${(o.amount_cents/100).toFixed(2)}</td><td><span class="tag ${o.match.includes('+')?'g':'y'}">${o.match}</span></td><td><button class="btn pri" style="padding:4px 10px" onclick="confirmOrder('${o.id}');setTimeout(reconcile,500)">确认收款</button></td></tr>`).join('');
 }
 
+/* ---------- 邀请 ---------- */
+async function loadInvites(){
+  const d=await j('/admin/api/invites');
+  $('iv-hint').textContent='注册奖励每人封顶 '+d.cap+' 次 · 同设备注册不计';
+  $('iv-rows').innerHTML=d.inviters.map(x=>`<tr><td>${esc(x.email)}</td><td><code>${esc(x.invite_code)}</code></td><td>${x.invited}</td><td>${x.signup_rewards} / ${d.cap}</td><td>${x.paid_rewards}</td></tr>`).join('')||'<tr><td colspan="5" class="muted">还没有邀请记录</td></tr>';
+  $('iv-recent').innerHTML=d.recent.map(x=>`<tr><td>${esc(x.email)}</td><td class="muted">${fmt(x.created_ms/1000)}</td><td>${esc(x.inviter_email)}</td><td>${x.rewarded?'<span class="tag g">已发</span>':'<span class="tag p">未发</span>'}</td><td>${x.paid?'<span class="tag g">已发</span>':'<span class="tag y">待好友首付</span>'}</td></tr>`).join('')||'<tr><td colspan="5" class="muted">暂无</td></tr>';
+}
+
 /* ---------- 兑换码 ---------- */
 const GRANT=(c)=>c.grant_kind==='forever'?'永久':c.grant_kind==='months'?c.grant_value+' 个月':c.grant_value+' 天';
 async function createCodes(){
@@ -515,7 +533,7 @@ async function savePay(){await j('/admin/api/pay/config',{method:'PUT',headers:{
 async function uploadQr(m,input){const f=input.files[0];if(!f)return;const fd=new FormData();fd.append('file',f);try{await j('/admin/api/pay/qr/'+m,{method:'POST',body:fd});loadPay();}catch(e){alert(e.message)}}
 async function mailTest(){const to=$('ml-to').value.trim();if(!to.includes('@')){alert('填收件邮箱');return;}try{await j('/admin/api/mail/test',{method:'POST',headers:{'content-type':'application/json'},body:JSON.stringify({to})});alert('已发送，请查收（含垃圾箱）');}catch(e){alert(e.message)}}
 
-const LOADERS={members:loadMembers,orders:loadOrders,redeem:loadCodes,pay:loadPay};
+const LOADERS={members:loadMembers,orders:loadOrders,invites:loadInvites,redeem:loadCodes,pay:loadPay};
 document.querySelectorAll('#nav button').forEach(b=>b.addEventListener('click',()=>{const f=LOADERS[b.dataset.s];if(f)f().catch(e=>console.error(e));}));
 async function loadAll(){try{await loadStats();await loadFeeds();await loadLibrary();const on=document.querySelector('#nav button.on');const f=on&&LOADERS[on.dataset.s];if(f)await f();}catch(e){console.error(e)}}
 loadAll();setInterval(()=>loadStats().catch(()=>{}),15000);

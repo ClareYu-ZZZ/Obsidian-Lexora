@@ -23,7 +23,8 @@ export interface AccountMe {
   sources: string[];
   queue: Array<{ id: number; start: number; end: number | null; source: string; ref: string }>;
   inviteCode: string;
-  invited: Array<{ email: string; at: number }>;
+  invited: Array<{ email: string; at: number; rewarded?: boolean; paid?: boolean }>;
+  inviteStats?: { count: number; signupRewards: number; paidRewards: number; cap: number };
   devices: Array<{ id: string; since: number }>;
   license: string | null;
   pricing: Record<string, PricingEntry>;

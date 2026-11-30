@@ -1453,6 +1453,11 @@ def admin_unbind(aid: int, device: str) -> JSONResponse:
     return JSONResponse({"ok": True})
 
 
+@app.get("/admin/api/invites", dependencies=[Depends(require_admin)])
+def admin_invites() -> JSONResponse:
+    return JSONResponse(MEMBERS.admin_invites())
+
+
 @app.get("/admin/api/redeem", dependencies=[Depends(require_admin)])
 def admin_codes() -> JSONResponse:
     return JSONResponse({"codes": MEMBERS.admin_codes()})

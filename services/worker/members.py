@@ -259,6 +259,8 @@ class Members:
             created = True
             # 新账号：3 天全功能试用（worker 转录另按试用配额计）
             self.grant(aid, "trial", days=self.trial_days, ref="signup")
+            if inviter:
+                self._invite_signup_reward(inviter, aid, device)
         else:
             self._exec("UPDATE accounts SET last_login_ms=? WHERE id=?", (now_ms(), acct["id"]))
         token = "lxa_" + secrets.token_urlsafe(32)
@@ -311,6 +313,79 @@ class Members:
         )
         return self._one("SELECT * FROM entitlements WHERE id=?", (eid,))
 
+    # ------------------------------------------------------------------ invites
+    INVITE_SIGNUP_CAP = 20  # 每个账号最多因「好友注册」得奖 20 次
+
+    def _invite_signup_reward(self, inviter: int, friend: int, device: str) -> None:
+        """好友完成邮箱验证注册：邀请人 +7 天。防刷：同设备注册不计，封顶 20 次。"""
+        try:
+            if device and self._one(
+                "SELECT 1 FROM tokens WHERE account_id=? AND device=? LIMIT 1", (inviter, (device or "")[:64])
+            ):
+                return  # 邀请人自己的设备上注册，疑似自邀
+            n = self._one(
+                "SELECT COUNT(*) AS n FROM entitlements WHERE account_id=? AND source='invite' AND ref LIKE 'signup:%'",
+                (inviter,),
+            )["n"]
+            if n >= self.INVITE_SIGNUP_CAP:
+                return
+            self.grant(inviter, "invite", days=7, ref=f"signup:{friend}")
+            row = self._one("SELECT email FROM accounts WHERE id=?", (inviter,))
+            if row and self.mailer.configured:
+                st = self.status(inviter)
+                until = "永久" if st["permanent"] else (_fmt_date(st["until"]) if st["until"] else "—")
+                text = f"你邀请的好友已完成注册，Pro +7 天，当前到期：{until}。好友首次付费后你还将再得 1 个月。"
+                html = _wrap_html("邀请奖励 +7 天", f"""<p style="margin:0 0 8px;color:#4a564f">你邀请的好友已完成注册，<b>Pro +7 天</b>。</p>
+<p style="margin:0;color:#8a948e;font-size:12px">当前到期：{until} · 好友首次付费后再得 1 个月 · 注册奖励 {n + 1}/{self.INVITE_SIGNUP_CAP}</p>""")
+                self.mailer.send_async(row["email"], "Lexora · 邀请奖励 +7 天", text, html)
+        except Exception as e:  # noqa: BLE001  奖励失败不影响注册
+            print(f"[members] 邀请注册奖励失败: {e}")
+
+    def _invite_paid_reward(self, buyer: int, oid: str) -> None:
+        """好友首次付费：邀请人 +1 个月（每个好友只触发一次）。"""
+        try:
+            acct = self._one("SELECT invited_by FROM accounts WHERE id=?", (buyer,))
+            inviter = acct["invited_by"] if acct else None
+            if not inviter:
+                return
+            paid = self._one("SELECT COUNT(*) AS n FROM orders WHERE account_id=? AND status='paid'", (buyer,))["n"]
+            if paid != 1:
+                return  # 不是首单
+            if self._one("SELECT 1 FROM entitlements WHERE account_id=? AND source='invite' AND ref LIKE ? LIMIT 1",
+                         (inviter, f"paid:{buyer}:%")):
+                return
+            self.grant(inviter, "invite", months=1, ref=f"paid:{buyer}:{oid}")
+            row = self._one("SELECT email FROM accounts WHERE id=?", (inviter,))
+            if row and self.mailer.configured:
+                st = self.status(inviter)
+                until = "永久" if st["permanent"] else (_fmt_date(st["until"]) if st["until"] else "—")
+                text = f"你邀请的好友完成了首次付费，Pro +1 个月，当前到期：{until}。感谢推荐 Lexora！"
+                html = _wrap_html("邀请奖励 +1 个月", f"""<p style="margin:0 0 8px;color:#4a564f">你邀请的好友完成了首次付费，<b>Pro +1 个月</b>。</p>
+<p style="margin:0;color:#8a948e;font-size:12px">当前到期：{until} · 感谢推荐 Lexora！</p>""")
+                self.mailer.send_async(row["email"], "Lexora · 邀请奖励 +1 个月", text, html)
+        except Exception as e:  # noqa: BLE001
+            print(f"[members] 邀请付费奖励失败: {e}")
+
+    def admin_invites(self) -> dict:
+        """管理台：邀请榜 + 最近被邀请注册的账号。"""
+        inviters = self._all("""SELECT a.id, a.email, a.invite_code,
+                 (SELECT COUNT(*) FROM accounts f WHERE f.invited_by=a.id) AS invited,
+                 (SELECT COUNT(*) FROM entitlements e WHERE e.account_id=a.id AND e.source='invite' AND e.ref LIKE 'signup:%' AND e.revoked=0) AS signup_rewards,
+                 (SELECT COUNT(*) FROM entitlements e WHERE e.account_id=a.id AND e.source='invite' AND e.ref LIKE 'paid:%' AND e.revoked=0) AS paid_rewards
+               FROM accounts a
+               WHERE EXISTS (SELECT 1 FROM accounts f WHERE f.invited_by=a.id)
+               ORDER BY invited DESC, a.id LIMIT 200""")
+        recent = self._all("""SELECT f.email, f.created_ms, i.email AS inviter_email,
+                 EXISTS(SELECT 1 FROM entitlements e WHERE e.account_id=i.id AND e.source='invite' AND e.ref='signup:'||f.id AND e.revoked=0) AS rewarded,
+                 EXISTS(SELECT 1 FROM entitlements e WHERE e.account_id=i.id AND e.source='invite' AND e.ref LIKE 'paid:'||f.id||':%' AND e.revoked=0) AS paid
+               FROM accounts f JOIN accounts i ON i.id=f.invited_by
+               ORDER BY f.created_ms DESC LIMIT 100""")
+        return {
+            "inviters": [dict(r) for r in inviters],
+            "recent": [dict(r) for r in recent],
+            "cap": self.INVITE_SIGNUP_CAP,
+        }
+
     def revoke(self, entitlement_id: int) -> None:
         self._exec("UPDATE entitlements SET revoked=1 WHERE id=?", (entitlement_id,))
 
@@ -345,7 +420,10 @@ class Members:
             raise HTTPException(status_code=401, detail="账号不存在")
         st = self.status(account_id)
         devices = self._all("SELECT device, first_ts FROM devices WHERE identity=?", (f"acct:{account_id}",))
-        invited = self._all("SELECT email, created_ms FROM accounts WHERE invited_by=? ORDER BY created_ms DESC", (account_id,))
+        invited = self._all("""SELECT f.email, f.created_ms, f.id,
+             EXISTS(SELECT 1 FROM entitlements e WHERE e.account_id=? AND e.source='invite' AND e.ref='signup:'||f.id AND e.revoked=0) AS rewarded,
+             EXISTS(SELECT 1 FROM entitlements e WHERE e.account_id=? AND e.source='invite' AND e.ref LIKE 'paid:'||f.id||':%' AND e.revoked=0) AS paid
+           FROM accounts f WHERE f.invited_by=? ORDER BY f.created_ms DESC""", (account_id, account_id, account_id))
         lic = None
         if st["tier"] == "pro" and self.sign_license:
             # 离线凭证：有效期 = min(权益结束, 30 天)，插件复用既有 Ed25519 验签
@@ -361,7 +439,14 @@ class Members:
             "tier": st["tier"], "until": st["until"], "permanent": st["permanent"],
             "trialOnly": st["trialOnly"], "sources": st["sources"], "queue": st["queue"],
             "inviteCode": acct["invite_code"],
-            "invited": [{"email": _mask(e["email"]), "at": e["created_ms"]} for e in invited],
+            "invited": [{"email": _mask(e["email"]), "at": e["created_ms"],
+                         "rewarded": bool(e["rewarded"]), "paid": bool(e["paid"])} for e in invited],
+            "inviteStats": {
+                "count": len(invited),
+                "signupRewards": sum(1 for e in invited if e["rewarded"]),
+                "paidRewards": sum(1 for e in invited if e["paid"]),
+                "cap": self.INVITE_SIGNUP_CAP,
+            },
             "devices": [{"id": d["device"], "since": int(d["first_ts"] * 1000)} for d in devices],
             "license": lic,
             "pricing": self.pricing,
@@ -508,6 +593,7 @@ class Members:
 <p style="margin:0;color:#8a948e;font-size:12px">回到 Obsidian，插件会在一分钟内自动刷新；也可在「订阅」页点刷新。</p>""")
         if self.mailer.configured:
             self.mailer.send_async(row["email"], f"Lexora · 订单 {oid} 已到账", text, html)
+        self._invite_paid_reward(row["account_id"], oid)
         return self.order(oid)
 
     def reconcile(self, text: str) -> list[dict]:
@@ -597,8 +683,9 @@ class Members:
         pending = self._one("SELECT COUNT(*) AS n FROM orders WHERE status IN ('pending','claimed')")["n"]
         claimed = self._one("SELECT COUNT(*) AS n FROM orders WHERE status='claimed'")["n"]
         accounts = self._one("SELECT COUNT(*) AS n FROM accounts")["n"]
+        invited = self._one("SELECT COUNT(*) AS n FROM accounts WHERE invited_by IS NOT NULL")["n"]
         return {"activePro": active, "activeTrial": trial, "revenueCents": rev, "revenue30dCents": rev30,
-                "pendingOrders": pending, "claimedOrders": claimed, "accounts": accounts,
+                "pendingOrders": pending, "claimedOrders": claimed, "accounts": accounts, "invited": invited,
                 "mailConfigured": self.mailer.configured}
 
     # ------------------------------------------------------------------ admin-issued code mail

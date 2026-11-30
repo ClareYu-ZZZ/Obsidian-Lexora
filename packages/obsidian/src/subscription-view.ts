@@ -223,18 +223,23 @@ export class SubscriptionPanel {
   private renderInvite(root: HTMLElement, me: AccountMe): void {
     root.createEl('h3', { cls: 'elp-sub-h', text: '邀请' });
     const card = root.createDiv({ cls: 'elp-sub-card' });
-    const row = new Setting(card).setName('邀请码').setDesc('每邀请 1 位好友注册得 7 天 Pro，好友首次付费再得 1 个月 Pro（奖励发放即将上线）');
+    const st = me.inviteStats ?? { count: me.invited.length, signupRewards: 0, paidRewards: 0, cap: 20 };
+    const row = new Setting(card).setName('邀请码').setDesc(`好友注册时填入你的邀请码：对方到账 3 天试用，你得 7 天 Pro（上限 ${st.cap} 次）；好友首次付费你再得 1 个月`);
     row.addText((t) => { t.setValue(me.inviteCode); t.inputEl.readOnly = true; t.inputEl.style.width = '110px'; t.inputEl.style.letterSpacing = '2px'; });
     row.addButton((b) => b.setButtonText('复制').onClick(() => { void navigator.clipboard.writeText(me.inviteCode); new Notice('邀请码已复制'); }));
     const stats = card.createDiv({ cls: 'elp-sub-grid' });
     const cell = (k: string, v: string) => { const c = stats.createDiv({ cls: 'elp-sub-cell' }); c.createSpan({ cls: 'elp-sub-k', text: k }); c.createSpan({ cls: 'elp-sub-v', text: v }); };
-    cell('邀请人数', `${me.invited.length} / 20`);
-    cell('邀请充值', '0 人');
+    cell('邀请注册', `${st.count} 人`);
+    cell('注册奖励', `${st.signupRewards} / ${st.cap}`);
+    cell('首付奖励', `${st.paidRewards} 人 × 1 月`);
     new Setting(card).addButton((b) => b.setButtonText('查看邀请用户').onClick(() => {
       const m = new Modal(this.app);
       m.titleEl.setText('邀请用户');
       if (!me.invited.length) m.contentEl.createDiv({ cls: 'elp-sub-muted', text: '还没有人通过你的邀请码注册' });
-      for (const u of me.invited) m.contentEl.createDiv({ cls: 'elp-sub-row', text: `${u.email} · ${fmtDate(u.at)} 注册` });
+      for (const u of me.invited) {
+        const tags = [u.rewarded ? '+7 天已发' : '', u.paid ? '+1 月已发' : ''].filter(Boolean).join(' · ');
+        m.contentEl.createDiv({ cls: 'elp-sub-row', text: `${u.email} · ${fmtDate(u.at)} 注册${tags ? ' · ' + tags : ''}` });
+      }
       m.open();
     }));
   }
