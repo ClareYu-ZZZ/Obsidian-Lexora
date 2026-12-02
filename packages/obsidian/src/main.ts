@@ -14,6 +14,7 @@ import {
 import { VaultStorage } from './vaultStorage';
 import { buildEditorExtension, elpRefreshEffect, highlightElement } from './highlight';
 import { HoverManager } from './hover';
+import { allDocuments } from './dom-docs';
 import { CollectModal, registerEditorMenu, wordAt } from './collect';
 import { SIDEBAR_VIEW_TYPE, WordListView } from './sidebar';
 import { HOME_VIEW_TYPE, LexoraView, type HomeTab } from './home-view';
@@ -166,7 +167,7 @@ export default class ElpPlugin extends Plugin {
 
   onunload(): void {
     this.hover?.detach();
-    activeDocument.body.removeClass('elp-style-background');
+    for (const doc of allDocuments(this.app)) doc.body.removeClass('elp-style-background');
   }
 
   private async initData(): Promise<void> {
@@ -190,7 +191,7 @@ export default class ElpPlugin extends Plugin {
 
   applyBodyClasses(): void {
     const on = this.settings.highlightStyle === 'background';
-    activeDocument.body.toggleClass('elp-style-background', on);
+    for (const doc of allDocuments(this.app)) doc.body.toggleClass('elp-style-background', on);
   }
 
   /** Rebuild the highlight index and repaint every view. */
@@ -229,7 +230,7 @@ export default class ElpPlugin extends Plugin {
         rootEl.querySelectorAll<HTMLElement>(`span.elp-word[data-elp-lemma="${esc}"]`),
       );
       for (const sp of spans) {
-        if (!info) sp.replaceWith(activeDocument.createTextNode(sp.textContent ?? ''));
+        if (!info) sp.replaceWith(sp.ownerDocument.createTextNode(sp.textContent ?? ''));
         else sp.className = `elp-word elp-${info.status}`;
       }
       // 该词在此页还没高亮（如刚收录）：原地补一遍（幂等，已包的会跳过）

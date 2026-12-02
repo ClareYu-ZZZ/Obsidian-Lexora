@@ -4,11 +4,12 @@
  */
 import { MarkdownView, TFile, debounce } from 'obsidian';
 import type ElpPlugin from './main';
+import { allDocuments } from './dom-docs';
 
 const HOST_CLS = 'elp-ring-host';
 
 async function render(plugin: ElpPlugin): Promise<void> {
-  activeDocument.querySelectorAll(`.${HOST_CLS}`).forEach((e) => e.remove());
+  for (const doc of allDocuments(plugin.app)) doc.querySelectorAll(`.${HOST_CLS}`).forEach((e) => e.remove());
   const view = plugin.app.workspace.getActiveViewOfType(MarkdownView);
   // 内容驱动：任何含跟读打卡项的笔记都显示进度环（不依赖目录/文件名）
   if (!view?.file || !(view.file instanceof TFile)) return;

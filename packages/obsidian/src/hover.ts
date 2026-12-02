@@ -1,5 +1,6 @@
 import { Platform } from 'obsidian';
 import type ElpPlugin from './main';
+import { onEveryDocument } from './dom-docs';
 import { pronounce } from './audio';
 import { lookupOnline } from './online-dict';
 import { STATUS_LABEL, iconButton, renderSentence } from './ui';
@@ -17,7 +18,11 @@ export class HoverManager {
   constructor(private plugin: ElpPlugin) {}
 
   attach(): void {
-    this.plugin.registerDomEvent(activeDocument, 'mouseover', (ev) => {
+    onEveryDocument(this.plugin, (doc) => this.attachTo(doc));
+  }
+
+  private attachTo(doc: Document): void {
+    this.plugin.registerDomEvent(doc, 'mouseover', (ev) => {
       const target = ev.target as HTMLElement | null;
       const wordEl = target?.closest?.('.elp-word') as HTMLElement | null;
       if (wordEl) {
@@ -31,11 +36,11 @@ export class HoverManager {
       }
       this.scheduleHide();
     });
-    this.plugin.registerDomEvent(activeDocument, 'mousedown', (ev) => {
+    this.plugin.registerDomEvent(doc, 'mousedown', (ev) => {
       if (!(ev.target as HTMLElement | null)?.closest?.('.elp-popover')) this.hide();
     });
     // 触屏：mouseover 只在首次 tap 合成且不可靠，补 click 直达路径
-    this.plugin.registerDomEvent(activeDocument, 'click', (ev) => {
+    this.plugin.registerDomEvent(doc, 'click', (ev) => {
       if (!Platform.isMobileApp) return;
       const wordEl = (ev.target as HTMLElement | null)?.closest?.('.elp-word') as HTMLElement | null;
       const lemma = wordEl?.getAttribute('data-elp-lemma');

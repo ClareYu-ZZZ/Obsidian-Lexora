@@ -6,6 +6,7 @@ import { iconButton } from './ui';
 import { pronounce, stopPronounce } from './audio';
 import { downloadBiliStream } from './bilibili';
 import { openPlayerPane } from './player-pane';
+import { onEveryDocument } from './dom-docs';
 
 export async function loadLessonData(plugin: ElpPlugin, mdPath: string): Promise<LessonData | null> {
   const dir = mdPath.split('/').slice(0, -1).join('/');
@@ -106,8 +107,19 @@ export function registerPlayer(plugin: ElpPlugin): void {
       void handleJump(plugin, span);
     }, { capture: true });
   };
-  attach(activeDocument);
-  plugin.registerEvent(plugin.app.workspace.on('window-open', (win) => attach(win.doc)));
+  onEveryDocument(plugin, attach);
+
+  // 阅读模式：渲染时直接给每个 ▶ 绑定点击（与横幅同一机制，不依赖任何全局监听）。
+  // 全局委托若已处理，会在捕获阶段 stopPropagation，这里不会重复触发。
+  plugin.registerMarkdownPostProcessor((el) => {
+    for (const span of Array.from(el.querySelectorAll<HTMLElement>('.lexora-jump'))) {
+      span.addEventListener('click', (ev) => {
+        ev.preventDefault();
+        ev.stopPropagation();
+        void handleJump(plugin, span);
+      });
+    }
+  });
 
   // ---- clips/*.mp3 嵌入 → 轻量播放胶囊（替代 Obsidian 笨重的原生音频卡片） ----
   plugin.registerMarkdownPostProcessor((el, ctx) => {

@@ -63,7 +63,7 @@ const SKIP_TAGS = new Set(['CODE', 'PRE', 'A', 'SCRIPT', 'STYLE', 'TEXTAREA', 'B
 /** Reading-view highlighter: wraps matches in span.elp-word. */
 export function highlightElement(plugin: ElpPlugin, root: HTMLElement, sourcePath: string): void {
   if (!inScope(plugin.settings, sourcePath) || plugin.index.size === 0) return;
-  const walker = activeDocument.createTreeWalker(root, NodeFilter.SHOW_TEXT, {
+  const walker = root.ownerDocument.createTreeWalker(root, NodeFilter.SHOW_TEXT, {
     acceptNode(node) {
       const parent = (node as Text).parentElement;
       if (!parent) return NodeFilter.FILTER_REJECT;
@@ -84,7 +84,7 @@ export function highlightElement(plugin: ElpPlugin, root: HTMLElement, sourcePat
     const frag = createFragment();
     let pos = 0;
     for (const hit of hits) {
-      if (hit.start > pos) frag.appendChild(activeDocument.createTextNode(text.slice(pos, hit.start)));
+      if (hit.start > pos) frag.appendChild(root.ownerDocument.createTextNode(text.slice(pos, hit.start)));
       const span = createSpan();
       span.className = `elp-word elp-${hit.info.status}`;
       span.setAttribute('data-elp-lemma', hit.info.lemma);
@@ -93,7 +93,7 @@ export function highlightElement(plugin: ElpPlugin, root: HTMLElement, sourcePat
       frag.appendChild(span);
       pos = hit.end;
     }
-    if (pos < text.length) frag.appendChild(activeDocument.createTextNode(text.slice(pos)));
+    if (pos < text.length) frag.appendChild(root.ownerDocument.createTextNode(text.slice(pos)));
     node.replaceWith(frag);
   }
 }
