@@ -16,8 +16,8 @@
 }
 body.elp-style-background .elp-word {
   text-decoration: none;
-  background-color: rgba(var(--color-accent-rgb), 0.14);
-  box-shadow: 0 1px 0 rgba(var(--color-accent-rgb), 0.55);
+  background-color: hsla(var(--color-accent-hsl), 0.14);
+  box-shadow: 0 1px 0 hsla(var(--color-accent-hsl), 0.55);
 }
 body.elp-style-background .elp-word.elp-mastered {
   background-color: var(--background-modifier-hover);
@@ -732,14 +732,14 @@ body.elp-style-background .elp-word.elp-mastered {
   display: inline-block;
   padding: 0 7px;
   border-radius: 10px;
-  background: rgba(var(--color-accent-rgb), 0.12);
+  background: hsla(var(--color-accent-hsl), 0.12);
   color: var(--color-accent);
   font-size: 0.85em;
   cursor: pointer;
   user-select: none;
   white-space: nowrap;
 }
-.lexora-jump:hover { background: rgba(var(--color-accent-rgb), 0.22); }
+.lexora-jump:hover { background: hsla(var(--color-accent-hsl), 0.22); }
 
 /* 词典例句（区别于语境例句的中性边条） */
 .elp-dict-example { border-left-color: var(--background-modifier-border); }

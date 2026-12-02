@@ -22,16 +22,43 @@ function pathForElement(plugin: ElpPlugin, el: HTMLElement): string | null {
       return view.file?.path ?? null;
     }
   }
-  return plugin.app.workspace.getActiveFile()?.path ?? null;
+  // 悬浮预览 / 嵌入等不在任何 markdown leaf 里的情况：退回当前活动的 Markdown 视图
+  return plugin.app.workspace.getActiveViewOfType(MarkdownView)?.file?.path
+    ?? plugin.app.workspace.getActiveFile()?.path
+    ?? null;
 }
 
-async function handleJump(plugin: ElpPlugin, span: HTMLElement, segIdx: number, segEnd?: number): Promise<void> {
+/** 句子编号：优先 data-seg；属性缺失时按标记里的时间戳（▶ 0:34）回查最接近的句子。 */
+function resolveSeg(span: HTMLElement, data: LessonData): { seg: number; end?: number } | null {
+  const seg = parseInt(span.getAttribute('data-seg') ?? '', 10);
+  const endRaw = parseInt(span.getAttribute('data-seg-end') ?? '', 10);
+  const end = Number.isNaN(endRaw) ? undefined : endRaw;
+  if (!Number.isNaN(seg) && seg >= 0 && seg < data.segments.length) return { seg, end };
+  const m = (span.textContent ?? '').match(/(\d+):(\d{2})(?::(\d{2}))?/);
+  if (!m) return null;
+  const t = m[3] !== undefined
+    ? Number(m[1]) * 3600 + Number(m[2]) * 60 + Number(m[3])
+    : Number(m[1]) * 60 + Number(m[2]);
+  let best = -1;
+  let bestGap = Infinity;
+  data.segments.forEach((sg, i) => {
+    if (sg.start === undefined) return;
+    const gap = Math.abs(sg.start - t);
+    if (gap < bestGap) { bestGap = gap; best = i; }
+  });
+  return best >= 0 && bestGap <= 2 ? { seg: best, end } : null;
+}
+
+async function handleJump(plugin: ElpPlugin, span: HTMLElement): Promise<void> {
   const path = pathForElement(plugin, span);
-  if (!path) return;
+  if (!path) { new Notice('Lexora：没找到这个 ▶ 所属的课程笔记'); return; }
   const data = await loadLessonData(plugin, path);
-  if (!data) return;
+  if (!data) { new Notice('Lexora：这篇课程缺少 lesson.json，无法跳转播放'); return; }
+  const target = resolveSeg(span, data);
+  if (!target) { new Notice('Lexora：这个 ▶ 缺少句子信息，请重新生成课程'); return; }
   const pane = await openPlayerPane(plugin);
-  pane?.showLesson(path, data, segIdx, segEnd);
+  if (!pane) { new Notice('Lexora：播放器面板打开失败'); return; }
+  pane.showLesson(path, data, target.seg, target.end);
 }
 
 export function registerPlayer(plugin: ElpPlugin): void {
@@ -56,16 +83,31 @@ export function registerPlayer(plugin: ElpPlugin): void {
     banner.onclick = (e) => { if (e.target !== play && !play.contains(e.target as Node)) void open(); };
   });
 
-  // ---- ▶ 跳转：全局事件委托，阅读/实时预览通吃 ----
-  plugin.registerDomEvent(activeDocument, 'click', (ev) => {
-    const span = (ev.target as HTMLElement | null)?.closest?.('.lexora-jump') as HTMLElement | null;
-    if (!span) return;
-    ev.preventDefault();
-    ev.stopPropagation();
-    const seg = parseInt(span.getAttribute('data-seg') ?? '', 10);
-    const endRaw = parseInt(span.getAttribute('data-seg-end') ?? '', 10);
-    if (!Number.isNaN(seg)) void handleJump(plugin, span, seg, Number.isNaN(endRaw) ? undefined : endRaw);
-  });
+  // ---- ▶ 跳转：全局事件委托，阅读/实时预览/弹出窗口通吃 ----
+  // 捕获阶段监听：先于 CodeMirror 和其他处理器拿到事件。
+  // 实时预览里 CodeMirror 会在 mousedown 时把光标移进这一行、把渲染好的 span 换回源码，
+  // 导致后续 click 落空，所以 mousedown 也要在捕获阶段截住。
+  const jumpOf = (ev: Event): HTMLElement | null => {
+    // 不用 instanceof Element：弹出窗口有自己的 Element 构造函数，跨窗口判断会失败
+    const t = ev.target as Partial<Element> | null;
+    return typeof t?.closest === 'function' ? t.closest<HTMLElement>('.lexora-jump') : null;
+  };
+  const attach = (doc: Document) => {
+    plugin.registerDomEvent(doc, 'mousedown', (ev) => {
+      if (!jumpOf(ev)) return;
+      ev.preventDefault();
+      ev.stopPropagation();
+    }, { capture: true });
+    plugin.registerDomEvent(doc, 'click', (ev) => {
+      const span = jumpOf(ev);
+      if (!span) return;
+      ev.preventDefault();
+      ev.stopPropagation();
+      void handleJump(plugin, span);
+    }, { capture: true });
+  };
+  attach(activeDocument);
+  plugin.registerEvent(plugin.app.workspace.on('window-open', (win) => attach(win.doc)));
 
   // ---- clips/*.mp3 嵌入 → 轻量播放胶囊（替代 Obsidian 笨重的原生音频卡片） ----
   plugin.registerMarkdownPostProcessor((el, ctx) => {
