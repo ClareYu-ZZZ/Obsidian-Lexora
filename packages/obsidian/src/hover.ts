@@ -2,7 +2,7 @@ import { Platform } from 'obsidian';
 import type ElpPlugin from './main';
 import { onEveryDocument } from './dom-docs';
 import { pronounce } from './audio';
-import { lookupOnline } from './online-dict';
+import { lookupAny } from './online-dict';
 import { STATUS_LABEL, iconButton, renderSentence } from './ui';
 
 const SHOW_DELAY = 180;
@@ -113,8 +113,7 @@ export class HoverManager {
     if (card.senses.length === 0 || !hasCjk) {
       const ph = senses.createEl('li', { cls: 'elp-muted', text: card.senses.length ? '正在补全中文释义…' : '正在补全释义…' });
       void (async () => {
-        let entry = (await this.plugin.dict.isReady()) ? await this.plugin.dict.lookup(card.lemma) : null;
-        if (!entry || entry.senses.length === 0) entry = await lookupOnline(card.lemma);
+        const entry = (await lookupAny(this.plugin, card.lemma))?.entry ?? null;
         if (!entry || entry.senses.length === 0) { ph.setText('（无释义快照）'); return; }
         await this.plugin.store.refreshSnapshot(card.lemma, entry);
         if (this.currentLemma !== lemma) return;
