@@ -2,6 +2,7 @@ import { App, Editor, MarkdownFileInfo, MarkdownView, Menu, Modal, Notice, Setti
 import type { CardContext, WordEntry } from '@elp/core';
 import type ElpPlugin from './main';
 import { pronounce } from './audio';
+import { lookupAny, type LookupSource } from './online-dict';
 import { iconButton } from './ui';
 
 /** The word under the cursor, or the current selection. */
@@ -108,12 +109,14 @@ async function quickCollect(
   plugin.refreshAll();
 }
 
+/** 最近一次 resolveEntry 的来源（弹窗里标注"来自在线词典"）。 */
+let lastSource: LookupSource = 'local';
+
 async function resolveEntry(plugin: ElpPlugin, surface: string): Promise<WordEntry | null> {
-  if (await plugin.dict.isReady()) {
-    const hit = await plugin.dict.lookup(surface);
-    if (hit) return hit;
-  }
-  return null;
+  const hit = await lookupAny(plugin, surface);
+  if (!hit) return null;
+  lastSource = hit.source;
+  return hit.entry;
 }
 
 /** Card preview before saving — mirrors the word-card layout. */
@@ -155,6 +158,12 @@ export class CollectModal extends Modal {
     }
 
     if (this.entry) {
+      if (lastSource !== 'local') {
+        contentEl.createDiv({
+          cls: 'elp-muted elp-card-source',
+          text: lastSource === 'online' ? '释义来自在线词典（已存入本地补充词库）' : '释义来自本地补充词库',
+        });
+      }
       const ul = contentEl.createEl('ul', { cls: 'elp-card-senses' });
       for (const s of this.entry.senses.slice(0, 6)) ul.createEl('li', { text: s });
       if (this.entry.definitionEn?.length) {
@@ -168,7 +177,7 @@ export class CollectModal extends Modal {
         if (ex.zh) row.createDiv({ cls: 'elp-popover-source', text: ex.zh });
       }
     } else {
-      contentEl.createDiv({ cls: 'elp-card-missing', text: '词典中未找到该词，可手动填写释义：' });
+      contentEl.createDiv({ cls: 'elp-card-missing', text: '本地与在线词典都未找到该词，可手动填写释义：' });
       new Setting(contentEl).addTextArea((t) =>
         t.setPlaceholder('n. 释义…').onChange((v) => { this.manualSenses = v; }),
       );

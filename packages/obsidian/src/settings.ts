@@ -1,6 +1,7 @@
 import { App, FuzzySuggestModal, Modal, Notice, PluginSettingTab, Setting, requestUrl } from 'obsidian';
 import type ElpPlugin from './main';
 import { fetchOpenaiTts } from './audio';
+import { supplementSize } from './online-dict';
 import { checkForUpdate } from './updates';
 
 export interface ElpSettings {
@@ -236,6 +237,12 @@ export class ElpSettingTab extends PluginSettingTab {
               this.rerender();
             }),
           );
+        } },
+        { name: '本地补充词库', render: (s) => {
+          s.setDesc('本地词库查不到的词会在线查询并自动存入 dict-cache/supplement.json，下次离线可用。');
+          void supplementSize(plugin).then((n) => {
+            s.setDesc(`已累积 ${n} 词。本地词库查不到的词（收词、悬停、复习时）会在线查询并自动存入 dict-cache/supplement.json，下次离线可用。`);
+          });
         } },
       ] },
 

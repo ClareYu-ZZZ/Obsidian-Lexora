@@ -2054,3 +2054,5 @@ body.elp-style-background .elp-word {
 .elp-input-120 { width: 120px; }
 .elp-invite-code { width: 110px; letter-spacing: 2px; }
 .elp-bar-zero { width: 0%; }
+
+.elp-card-source { font-size: var(--font-ui-small); margin: 2px 0 6px; }

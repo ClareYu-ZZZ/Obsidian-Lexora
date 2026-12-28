@@ -4,7 +4,7 @@ import {
   buildChoices, buildSession, isProReviewMode, pickExample,
   type ReviewRating, type SessionItem, type WordCard } from '@elp/core';
 import type ElpPlugin from './main';
-import { lookupOnline } from './online-dict';
+import { lookupAny } from './online-dict';
 import { pronounce } from './audio';
 import { iconButton, renderSentence } from './ui';
 
@@ -95,11 +95,7 @@ export class ReviewPanel {
   private async enrichSnapshot(card: WordCard): Promise<void> {
     const hasCjk = card.senses.some((x) => /[\u4e00-\u9fff]/.test(x));
     if (card.senses.length > 0 && hasCjk && (card.dictExamples?.length ?? 0) > 0) return;
-    let entry = (await this.plugin.dict.isReady()) ? await this.plugin.dict.lookup(card.lemma) : null;
-    if (!entry || entry.senses.length === 0 || !entry.senses.some((x) => /[\u4e00-\u9fff]/.test(x))) {
-      const online = await lookupOnline(card.lemma);
-      if (online) entry = online;
-    }
+    const entry = (await lookupAny(this.plugin, card.lemma))?.entry ?? null;
     if (!entry) return;
     const changed = await this.plugin.store.refreshSnapshot(card.lemma, entry);
     if (changed && this.current?.card.lemma === card.lemma) this.render();

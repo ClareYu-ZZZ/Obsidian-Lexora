@@ -83,3 +83,66 @@ export async function lookupOnline(word: string): Promise<WordEntry | null> {
     definitionEn: zh && en?.senses.length ? en.senses.slice(0, 1) : undefined,
   };
 }
+
+// ---------------------------------------------------------------------------
+// 统一查词入口：本地词库 → 本地补充词库（在线结果落盘，越用越全）→ 在线
+// ---------------------------------------------------------------------------
+
+import { normalizePath } from 'obsidian';
+import type ElpPlugin from './main';
+import { dictCacheFolder } from './settings';
+
+interface Supplement { version: 1; entries: Record<string, WordEntry> }
+
+let supplement: Supplement | null = null;
+let saveTimer: number | null = null;
+
+function supplementPath(plugin: ElpPlugin): string {
+  return normalizePath(`${dictCacheFolder(plugin.settings)}/supplement.json`);
+}
+
+async function loadSupplement(plugin: ElpPlugin): Promise<Supplement> {
+  if (supplement) return supplement;
+  try {
+    const raw = await plugin.storage.readText(supplementPath(plugin));
+    const parsed = raw ? (JSON.parse(raw) as Supplement) : null;
+    supplement = parsed?.entries ? parsed : { version: 1, entries: {} };
+  } catch {
+    supplement = { version: 1, entries: {} };
+  }
+  return supplement;
+}
+
+function scheduleSave(plugin: ElpPlugin): void {
+  if (saveTimer) window.clearTimeout(saveTimer);
+  saveTimer = window.setTimeout(() => {
+    saveTimer = null;
+    if (supplement) void plugin.storage.writeText(supplementPath(plugin), JSON.stringify(supplement));
+  }, 800);
+}
+
+export type LookupSource = 'local' | 'supplement' | 'online';
+
+/** 三级查词；在线命中会写入补充词库，下次离线可用。 */
+export async function lookupAny(
+  plugin: ElpPlugin, surface: string,
+): Promise<{ entry: WordEntry; source: LookupSource } | null> {
+  const word = surface.trim().toLowerCase();
+  if (!word) return null;
+  if (await plugin.dict.isReady()) {
+    const hit = await plugin.dict.lookup(word);
+    if (hit && hit.senses.length > 0) return { entry: hit, source: 'local' };
+  }
+  const sup = await loadSupplement(plugin);
+  if (sup.entries[word]) return { entry: sup.entries[word], source: 'supplement' };
+  const online = await lookupOnline(word);
+  if (!online) return null;
+  sup.entries[word] = online;
+  scheduleSave(plugin);
+  return { entry: online, source: 'online' };
+}
+
+/** 补充词库条目数（设置页展示用）。 */
+export async function supplementSize(plugin: ElpPlugin): Promise<number> {
+  return Object.keys((await loadSupplement(plugin)).entries).length;
+}
